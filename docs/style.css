@@ -488,3 +488,48 @@ dialog.broad{width:min(700px,96vw)}
  .center{top:49.3%;gap:min(1.9cqh,12px)}
  .seat:not(.hero) .hole.faces{bottom:84%}
 }
+
+/* Training memory and replay storage */
+.memory-hint,.storage-note,.storage-ok,.adapt-box{border-radius:12px;font-size:13px;padding:11px 14px;line-height:1.55}
+.memory-hint,.storage-ok,.adapt-box{background:#edf7f2;color:#2d6251}
+.memory-hint{display:flex;align-items:flex-start;gap:8px;margin:-4px 0 13px}
+.memory-hint svg{margin-top:3px;color:var(--teal)}
+.storage-note{margin-top:10px;background:#fff4e4;color:#784916}
+.storage-ok{margin-bottom:10px}
+.local-panel{background:#f8faf8;border:1px solid #e2ebe5;border-radius:16px;padding:16px}
+.local-line,.local-switch,.shift{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.local-line strong,.local-line span{display:block}
+.local-line span{font-size:12px;color:#61756e;margin-top:4px}
+.local-switch{font-size:13px;color:#536861}
+.local-line.agent-line{border-top:1px solid #dce8e1;padding-top:15px;margin-top:15px}
+.capacity{margin:12px 0 13px;border-radius:6px;height:5px;background:#e4ece7;overflow:hidden}
+.capacity i{height:100%;display:block;background:#149b76}
+.capacity.at-limit i{background:#da8b39}
+.erase{font-size:12px;font-weight:600;color:#b64541;padding:8px 11px;line-height:1.35;background:white;border:1px solid #f0d5d4}
+.erase:hover:not(:disabled){background:#fff0ed}
+.erase-confirm{height:42px;color:white;background:#b94440;font-weight:600;padding:0 17px}
+.adapt-box p{margin:6px 0;color:#507566}
+.shift{display:grid;grid-template-columns:minmax(75px,1fr) auto 45px;gap:6px;margin-top:9px}
+.shift b,.shift strong{font-variant-numeric:tabular-nums;text-align:right}
+.shift strong{color:var(--teal)}
+.meter{grid-template-columns:100px 1fr 50px}
+@media(max-width:480px){
+ .local-panel{padding:12px}
+ .local-line strong{font-size:13px}
+ .local-line span{font-size:11px}
+ .erase{font-size:11.5px;padding:8px 9px}
+ .memory-hint,.adapt-box{font-size:12px}
+ .memory-hint{margin-top:0}
+ .adapt-box{padding:10px}
+ .shift{font-size:11px;grid-template-columns:minmax(54px,1fr) auto 34px;gap:4px}
+ .meter{grid-template-columns:93px 1fr 49px}
+}
+
+/* Keep the start action accessible even on a short display. */
+.setup>.wide{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px white,0 12px 0 6px white}
+@media(max-width:560px){
+ .setup .formrow{margin:8px 0}
+ .setup .note{margin:8px 0}
+ .setup .memory-hint{padding:8px 10px;margin-bottom:8px}
+ .setup>.wide{margin-top:6px;height:42px}
+}

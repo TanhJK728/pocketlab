@@ -385,29 +385,52 @@ const Bots = (() => {
   const params = [
     {key:'loose', label:'松紧度', detail:'越高，愿意参与的起手牌范围越宽。'},
     {key:'aggression', label:'进攻性', detail:'有一定优势时，主动下注或加注的倾向。'},
-    {key:'bluff', label:'诈唬率', detail:'有机会迫使对手弃牌时，以弱牌偷盲、诈唬或半诈唬的条件概率。'},
+    {key:'bluff', label:'诈唬率', detail:'弱牌偷盲、诈唬或半诈唬的基础概率。连续下注和过牌加注另受相应倾向调节。'},
     {key:'call', label:'跟注倾向', detail:'面对下注时，愿意用边缘牌跟注的程度。'},
     {key:'slow', label:'慢打率', detail:'强牌仍有诱导机会时，选择过牌或跟注隐藏牌力的概率。'},
     {key:'risk', label:'风险偏好', detail:'越高，下注尺度越大，也越愿意承担大额跟注。'},
-    {key:'position', label:'位置意识', detail:'根据行动顺序收紧或放宽起手牌范围的幅度。'}
+    {key:'position', label:'位置意识', detail:'根据行动顺序收紧或放宽起手牌范围的幅度。'},
+    {key:'cbet', label:'持续下注', detail:'翻牌前最后加注，翻牌圈无人下注时主动再打的倾向。'},
+    {key:'doubleBarrel', label:'转牌二枪', detail:'翻牌持续下注被跟注后，在转牌圈继续下注的倾向。'},
+    {key:'tripleBarrel', label:'河牌三枪', detail:'翻牌和转牌连续下注都被跟注后，在河牌圈继续下注的倾向。'},
+    {key:'fold3bet', label:'面对 3-bet 弃牌', detail:'翻牌前率先加注后遇到再加注，数值越高，继续投入的起手牌范围越窄。'},
+    {key:'checkRaise', label:'过牌加注', detail:'自己先过牌、对手随后下注时，用强牌或合适的诈唬牌加注的倾向。'},
+    {key:'bluffCatch', label:'抓诈唬', detail:'河牌单挑中，边缘牌略低于跟注门槛时额外尝试抓诈唬的概率。'},
+    {key:'adaptability', label:'适应性', detail:'根据玩家已公开的行动调整打法的程度。'},
+    {key:'tilt', label:'情绪波动', detail:'连输几手或输掉大底池后，进攻、跟注和风险偏好暂时改变的幅度。'}
   ].map(x=>Object.freeze(x));
   Object.freeze(params);
   const profiles = Object.freeze([
-    ['Mia', '紧凶型', '挑牌严格，入池后喜欢主动加注。留意她在前位的大额下注。', .31,.82,.11,.30,.12,.49,.86],
-    ['Hugo','跟注站', '爱看翻牌，经常跟到摊牌。用好牌向他多取价值。', .84,.20,.04,.96,.31,.31,.17],
-    ['Leo', '狂攻型', '常用大注施压，弱牌也敢出手。好牌可以留给他继续进攻。', .88,.92,.40,.56,.04,.95,.37],
-    ['Nora','岩石型', '只肯为少数强牌投入大量筹码。她守盲偏紧，反击时要当心。', .12,.45,.02,.12,.18,.14,.60],
-    ['Kai', '松凶型', '参与面广，喜欢带着主动权看翻牌。观察他在后续各轮是否持续下注。', .68,.83,.26,.46,.16,.67,.72],
-    ['Luna','埋伏型', '拿到强牌也常跟注或过牌。她暂时示弱时，要留意下一轮的反击。', .43,.46,.08,.66,.71,.46,.66],
-    ['Theo','算牌型', '在意跟注价格，很少为听牌付出过多筹码。下注大小会影响他的决定。', .42,.61,.08,.43,.18,.31,.80],
-    ['Iris','位置型', '前位谨慎，后位爱偷盲。结合她的行动顺序判断加注强度。', .46,.73,.29,.31,.11,.47,.99],
-    ['Max', '冒险型', '乐意带着听牌迎接大底池，常下重注。强牌可以向他收取更高的跟注成本。', .76,.60,.19,.75,.21,.93,.31],
-    ['Zoe', '均衡型', '入池范围适中，价值下注中会混入诈唬。观察她面对反加注时的选择。', .50,.66,.14,.49,.23,.53,.69]
-  ].map(([name,style,description,loose,aggression,bluff,call,slow,risk,position],id)=>
-      Object.freeze({id,name,style,description,loose,aggression,bluff,call,slow,risk,position})));
+    ['Mia', '紧凶型', '挑牌严格，入池后喜欢主动加注。留意她在前位的大额下注。', .31,.82,.11,.30,.12,.49,.86, .74,.58,.42,.54,.30,.25,.70,.16],
+    ['Hugo','跟注站', '爱看翻牌，经常跟到摊牌。用好牌向他多取价值。', .84,.20,.04,.96,.31,.31,.17, .32,.22,.14,.20,.09,.83,.18,.41],
+    ['Leo', '狂攻型', '常用大注施压，弱牌也敢出手。好牌可以留给他继续进攻。', .88,.92,.40,.56,.04,.95,.37, .93,.87,.77,.24,.61,.56,.35,.85],
+    ['Nora','岩石型', '只肯为少数强牌投入大量筹码。她守盲偏紧，反击时要当心。', .12,.45,.02,.12,.18,.14,.60, .49,.34,.20,.79,.15,.06,.29,.07],
+    ['Kai', '松凶型', '参与面广，喜欢带着主动权看翻牌。观察他在后续各轮是否持续下注。', .68,.83,.26,.46,.16,.67,.72, .84,.73,.55,.40,.48,.46,.74,.48],
+    ['Luna','埋伏型', '拿到强牌也常跟注或过牌。她暂时示弱时，要留意下一轮的反击。', .43,.46,.08,.66,.71,.46,.66, .40,.35,.31,.42,.81,.54,.63,.24],
+    ['Theo','算牌型', '在意跟注价格，很少为听牌付出过多筹码。下注大小会影响他的决定。', .42,.61,.08,.43,.18,.31,.80, .61,.49,.39,.55,.34,.20,.92,.05],
+    ['Iris','位置型', '前位谨慎，后位爱偷盲。结合她的行动顺序判断加注强度。', .46,.73,.29,.31,.11,.47,.99, .81,.58,.43,.66,.28,.32,.83,.29],
+    ['Max', '冒险型', '乐意带着听牌迎接大底池，常下重注。强牌可以向他收取更高的跟注成本。', .76,.60,.19,.75,.21,.93,.31, .66,.61,.57,.22,.38,.74,.26,.92],
+    ['Zoe', '均衡型', '入池范围适中，价值下注中会混入诈唬。观察她面对反加注时的选择。', .50,.66,.14,.49,.23,.53,.69, .66,.53,.41,.50,.37,.43,.78,.32]
+  ].map(([name,style,description,...values],id)=>
+      Object.freeze({id,name,style,description,...Object.fromEntries(params.map(({key},i)=>[key,values[i]]))})));
 
   const clip = (x,low=0,high=1) => Math.min(high,Math.max(low,x));
   const aggressive = a => a.type==='raise' || a.type==='bet';
+  function lineFor(p,actor,street,log,actions,raises) {
+    if (raises.length===1 && actions.some(x=>x.seat===actor && x.type==='check')) {
+      return {label:'过牌加注',rate:p.checkRaise,trap:true};
+    }
+    if (raises.length || actions.some(x=>x.seat===actor)) return null;
+    const pre=log.filter(x=>!x.street && aggressive(x));
+    if (!pre.length || pre[pre.length-1].seat!==actor) return null;
+    // A checked-through street or a raise on either street breaks the sequence.
+    for (let s=1;s<street;s++) {
+      const bets=log.filter(x=>x.street===s && aggressive(x));
+      if (bets.length!==1 || bets[0].seat!==actor || bets[0].type!=='bet') return null;
+    }
+    return {label:['','翻牌持续下注','转牌二枪','河牌三枪'][street],
+      rate:[0,p.cbet,p.doubleBarrel,p.tripleBarrel][street]};
+  }
 
   // A fixed opening preference, weighted by suit combinations. This is a
   // starting range ordering for the policies, separate from showdown equity.
@@ -490,6 +513,7 @@ const Bots = (() => {
     if (!street) {
       const strength=rank.get(Cards.preflop(hole));
       const open=!raises.length;
+      const defend3=raises.length===2 && raises[0].seat===actor && raises[1].seat!==actor;
       const headsUp=v.players.filter(s=>s.stack+s.total>0).length===2;
       let range=(.10+.37*p.loose)*(1+(late-.50)*(.25+1.15*p.position));
       if (headsUp) range+=.24;
@@ -501,6 +525,7 @@ const Bots = (() => {
         range*=clip(1+(.30-odds)*1.55,.66,1.5);
       }
       if (cost<=1 && odds<.20) range+=.15*p.call;
+      if (defend3) range*=1.65-1.30*p.fold3bet;
       range=clip(range*(.89+.22*rng()),.012,.96);
       const top=strength<=.036;
       const playable=strength<=range || (eq>=odds+.035 && odds<.12);
@@ -508,22 +533,23 @@ const Bots = (() => {
       if (!playable) {
         if (steal && canBluff && rng()<p.bluff) return push('只剩盲位未行动，尝试用弱牌偷盲。',true);
         if (!l.call) return wait('大盲位免费看翻牌。');
-        return action('fold',open?'起手牌偏弱，放弃入池。':'面对加注，这手牌超出跟注范围。');
+        return action('fold',defend3?'开池遇到 3-bet，这手牌超出防守范围。':open?'起手牌偏弱，放弃入池。':'面对加注，这手牌超出跟注范围。');
       }
       if (l.canRaise) {
-        if (top && strength<=range && rng()<p.slow && cost<=6) return wait('强起手牌慢打，隐藏牌力。');
-        const value=top || strength<=range*(open?.75:.35);
+        if (top && strength<=range && rng()<p.slow && cost<=6) return wait(defend3?'平跟 3-bet，隐藏强牌。':'强起手牌慢打，隐藏牌力。');
+        const value=top || strength<=range*(open ? .75 : .35);
         const chance=open ? .84*p.aggression+(value ? .20 : 0)
           : value ? .78*p.aggression+.13 : .13*p.aggression;
         if (strength<=.01 || ((open || raises.length<2 || value) && rng()<chance)) {
-          return push(top?'用强起手牌加注争取价值。':open?'主动加注，争取翻牌前的主动权。':'反加注，向先前的加注者施压。');
+          return push(defend3?'面对 3-bet，用防守范围靠前的牌再加注。':top?'用强起手牌加注争取价值。':open?'主动加注，争取翻牌前的主动权。':'反加注，向先前的加注者施压。');
         }
       }
-      return wait(!l.call?'保留大盲，免费看翻牌。':open?'用较低成本入池看翻牌。':'这手牌可以承担当前的跟注成本。');
+      return wait(defend3?'这手牌在防守范围内，跟注 3-bet。':!l.call?'保留大盲，免费看翻牌。':open?'用较低成本入池看翻牌。':'这手牌可以承担当前的跟注成本。');
     }
 
     const draw=drawType(hole,board);
     const facing=l.call>0;
+    const line=l.canRaise && lineFor(p,actor,street,v.log,actions,raises);
     const fair=1/(n+1);
     const strong=eq>=.85-.15*(.5-fair) && tie<.35;
     const value=eq>=fair+(facing ? .25 : .14)+.09*(.5-p.aggression)+.06*(raises.length>1) && tie<.50;
@@ -535,22 +561,224 @@ const Bots = (() => {
       *4*eq*(1-eq)*(1-tie);
     const viable=adjusted>=odds || (draw && !severe && adjusted+.05*p.risk>=odds);
     if (l.canRaise && value && viable) {
-      if (strong && (street<3 || !last) && rng()<p.slow) return wait('优势明显，慢打诱导对手继续下注。');
-      const chance=.78*p.aggression+.13+.23*strong-.12*facing+.12*(street===3 && strong);
-      if ((street===3 && eq>.985) || rng()<chance) return push(facing?'牌力占优，加注争取更多价值。':'牌力占优，主动下注争取跟注。');
+      if (!line?.trap && strong && (street<3 || !last) && rng()<p.slow) return wait('优势明显，慢打诱导对手继续下注。');
+      const chance=line ? line.rate+.20*strong : .78*p.aggression+.13+.23*strong-.12*facing+.12*(street===3 && strong);
+      if ((street===3 && eq>.985) || rng()<chance) {
+        if (line) return push(line.label+'，用优势牌争取更多价值。');
+        return push(facing?'牌力占优，加注争取更多价值。':'牌力占优，主动下注争取跟注。');
+      }
     }
     const opportunity=canBluff && n<=2 && raises.length<=1 && !severe && tie<.40
       && (!facing ? (last || n===1) : (draw || (n===1 && street===3 && l.call<pot*.30)));
-    if (opportunity && !value && rng()<p.bluff) {
+    const bluffRate=line ? clip(p.bluff*line.rate*1.65) : p.bluff;
+    if (opportunity && !value && rng()<bluffRate) {
+      if (line) return push(line.label+(draw?'，带着'+draw+'半诈唬。':'，诈唬争取直接赢下底池。'),true);
       return push(draw?'有'+draw+'，半诈唬争取直接拿下底池。':'摊牌优势有限，诈唬争取对手弃牌。',true);
     }
+    if (!facing && line) return wait('放弃'+line.label+'，过牌控制底池。');
     if (!facing) return wait(draw?'免费看下一张牌，保留'+draw+'。':'控制底池，选择过牌。');
+    if (viable && line?.trap) return wait('过牌后面对下注，选择跟注控制底池。');
     if (viable) return wait(tie>.90?'平分底池的机会很大，跟注。':draw?'有'+draw+'，跟注成本可以接受。':'跟注门槛为 '+threshold+'，当前牌力值得继续。');
+    if (street===3 && n===1 && raises.length===1 && tie<.35 && eq>=odds && adjusted>=odds-.08 && rng()<p.bluffCatch) {
+      return wait('河牌单挑，估计略低于跟注门槛，用边缘牌抓诈唬。');
+    }
     return action('fold','跟注需要 '+threshold+' 权益，考虑对手下注范围后选择弃牌。');
   }
   return Object.freeze({profiles,decide,params});
 })();
 
+// Completed, public hand records only. Each pair is [occurrences, opportunities].
+const Observations = (() => {
+  const keys = ['vpip','pfr','steal','fold3bet','foldCbet','foldBet','riverCall',
+    'weakShow','checkFold','aggression'];
+  const post = a => a.type === 'sb' || a.type === 'bb';
+  const attack = a => a.type === 'bet' || a.type === 'raise';
+
+  function measure(v) {
+    const observer = v.observer;
+    // A player may have busted or folded after being dealt in. Only out means absent.
+    const dealt = v.players.filter(p => !p.out);
+    const active = new Set(dealt.map(p => p.seat));
+    if (!active.has(0) || observer === 0 || !active.has(observer)) return null;
+    const counts = Object.fromEntries(keys.map(k => [k, [0, 0]]));
+    function record(k, success) {
+      counts[k][0] += Number(success);
+      counts[k][1]++;
+    }
+
+    const cutoff = dealt[(dealt.findIndex(p => p.seat === v.button) + dealt.length - 1) % dealt.length].seat;
+    const late = v.button === 0 || v.sb === 0 || (dealt.length >= 4 && cutoff === 0);
+    // A folded player's stack plus contribution gives the exact starting stack.
+    // For winners this is an upper bound. Explicit all-in totals below cap it
+    // even for a winner who received payouts or an uncalled bet back.
+    const chips = v.players.map(p => p.stack + p.total || Infinity);
+    let preflopAggressor = -1, played = false, paid = false, couldRaise = false, raised = false;
+    let attackedRiver = false;
+
+    for (let street = 0; street <= 3; street++) {
+      const actions = v.log.filter(a => a.street === street);
+      const committed = v.players.map(() => 0), cap = chips.slice();
+      let price = street ? 0 : v.big, increment = v.big;
+      // Some histories omit forced posts. The BB still sets the bring-in.
+      if (!street) {
+        committed[v.sb] = Math.min(cap[v.sb], v.small);
+        committed[v.bb] = Math.min(cap[v.bb], v.big);
+        // At showdown a blind seat absent from a post-free log had no action:
+        // it was already all-in. Receiving chips later cannot reopen betting.
+        if (v.showdown) {
+          for (const i of [v.sb, v.bb]) {
+            if (!v.log.some(a => a.seat === i)) active.delete(i);
+          }
+        }
+      }
+      for (const a of actions) if (a.allIn) cap[a.seat] = a.to;
+      let pressure = null, nRaises = 0, entered = false;
+      let actedAt = null, checked = false;
+      for (const a of actions) {
+        const {seat, type} = a;
+        if (post(a)) {
+          committed[seat] = a.to;
+          if (a.allIn) active.delete(seat);
+          continue;
+        }
+        const aggressive = attack(a), fold = type === 'fold', call = type === 'call';
+        if (seat === 0) {
+          // Mirror Dealer.legal, including cumulative short raises. A whole table
+          // of all-ins gives a call/fold decision but no chance to raise.
+          const canRaise = aggressive || (cap[0] > price &&
+            (!actedAt || price - actedAt >= increment) &&
+            [...active].some(i => i !== 0 && cap[i] > price));
+          if (!street) {
+            // Once per preflop decision-hand; neither blind posts nor walks count.
+            // Steal is a first-in raise from the cutoff, button or small blind.
+            if (!played && !entered && late && canRaise) record('steal', aggressive);
+            played = true;
+            paid ||= call || aggressive;
+            couldRaise ||= canRaise;
+            raised ||= aggressive;
+          } else {
+            // Per postflop decision with a legal option to bet or raise.
+            if (canRaise) record('aggression', aggressive);
+            if (street === 3 && aggressive) attackedRiver = true;
+          }
+
+          // Calls and folds by other seats leave the price setter unchanged.
+          // A new raise transfers attribution; only an actual response counts.
+          if (pressure?.seat === observer && (fold || call || aggressive)) {
+            if (!street) {
+              if (pressure.threeBet) record('fold3bet', fold);
+            } else {
+              record('foldBet', fold);
+              if (pressure.cbet) record('foldCbet', fold);
+              if (checked) record('checkFold', fold);
+              if (street === 3) record('riverCall', call);
+            }
+          }
+          checked = type === 'check';
+          actedAt = a.to;
+        }
+        if (aggressive) {
+          pressure = {
+            seat,
+            // A 3-bet response requires hero to have made the first raise.
+            threeBet: !street && nRaises === 1 && preflopAggressor === 0,
+            // A c-bet is the first flop bet by the final preflop raiser.
+            cbet: street === 1 && nRaises === 0 && preflopAggressor === seat
+          };
+          if (!street) preflopAggressor = seat;
+          nRaises++;
+          increment = Math.max(increment, a.to - price);
+          price = a.to;
+        }
+        if (call || aggressive) entered = true;
+        committed[seat] = a.to;
+        if (fold || a.allIn) active.delete(seat);
+      }
+      for (const i of active) chips[i] -= committed[i];
+    }
+    if (played) record('vpip', paid);
+    if (couldRaise) record('pfr', raised);
+    // A revealed high card after river aggression is observable, not proof of intent.
+    if (attackedRiver && v.showdown && !v.players[0].folded && typeof v.shownWeak === 'boolean') {
+      record('weakShow', v.shownWeak);
+    }
+    return counts;
+  }
+  return {measure};
+})();
+
+// Independent summaries keyed by the agent's permanent ID, never by a seat.
+// Counters only. Decisions never read the archive or unexposed cards.
+const Learning=(()=>{
+ const keys=['vpip','pfr','steal','fold3bet','foldCbet','foldBet','riverCall','weakShow','checkFold','aggression']
+ const decay=Math.pow(.5,1/40)
+ const zero=()=>Array(keys.length*2).fill(0)
+ function clean(source){
+  return Array.from({length:10},(_,id)=>{
+   const row=source?.[id]
+   if(!row||!Number.isSafeInteger(row.hands)||row.hands<1)return null
+   for(const list of [row.all,row.recent]){
+    if(!Array.isArray(list)||list.length!==2*keys.length||!list.every(x=>Number.isFinite(x)&&x>=0&&x<=1e12))return null
+    if(keys.some((_,j)=>list[2*j]>list[2*j+1]))return null
+   }
+   return {hands:row.hands,all:row.all.slice(),recent:row.recent.slice()}
+  })
+ }
+ function add(bank,id,observation){
+  if(!observation)return
+  const row=bank[id]??={hands:0,all:zero(),recent:zero()}
+  row.hands++
+  keys.forEach((key,j)=>{
+   const pair=observation[key]||[0,0]
+   for(let k=0;k<2;k++){
+    const i=j*2+k
+    row.all[i]+=pair[k]
+    row.recent[i]=Math.round((row.recent[i]*decay+pair[k])*1e5)/1e5
+   }
+  })
+ }
+ // Each statistic shrinks towards a neutral reference as evidence dwindles.
+ // A hundred hands with no 3-bet opportunity say nothing about folding to one.
+ function tune(base,row,mode,weight=1,heat=0){
+  const adjusted={...base},list=mode===2?row?.recent:row?.all
+  const adapt=base.adaptability*weight
+  function evidence(key,prior,shrink=7){
+   const i=keys.indexOf(key)*2,total=list?.[i+1]||0
+   if(total<1.9||!adapt)return 0
+   return clamp((list[i]-total*prior)/(total+shrink)*2.6,-1,1)
+  }
+  const action=evidence('aggression',.37),wide=evidence('vpip',.32,12),raises=evidence('pfr',.21,12)
+  const steal=evidence('steal',.35),three=evidence('fold3bet',.52,4)
+  const cbet=evidence('foldCbet',.46,5),fold=evidence('foldBet',.44)
+  const river=evidence('riverCall',.43,5),weak=evidence('weakShow',.13,6)
+  const giveUp=evidence('checkFold',.52,5)
+  const upset=base.tilt*heat
+  // Limit both absolute and proportional shifts around a fixed starting point.
+  function shift(key,delta,limit=.14,mood=0){
+   const x=base[key],cap=Math.min(limit,.55*x,.55*(1-x))
+   const learned=clamp(delta,-cap,cap)*adapt
+   adjusted[key]=x+clamp(learned+mood*upset,-cap,cap)
+  }
+  shift('loose',.085*steal+.045*raises+.07*three)
+  shift('fold3bet',-.14*raises-.04*steal)
+  shift('aggression',.12*three+.07*wide+.05*fold,.14,.135)
+  shift('bluff',.15*fold+.08*giveUp-.095*river+.035*three,.12)
+  shift('call',.075*action+.065*raises+.11*weak+.075*steal,.14,.11)
+  shift('slow',.12*action+.055*raises)
+  shift('risk',-.065*fold+.045*river,.14,.16)
+  shift('cbet',.17*cbet+.05*giveUp+.04*fold,.16)
+  shift('doubleBarrel',.095*fold+.06*giveUp+.025*cbet)
+  shift('tripleBarrel',.09*fold-.12*river)
+  shift('checkRaise',.125*action+.045*raises)
+  shift('bluffCatch',.19*weak+.10*action+.035*raises,.16)
+  return adjusted
+ }
+ function heatAfter(prev,netBB){
+  return netBB<0?Math.min(1,prev*.70+Math.min(.70,Math.max(0,-netBB-1)/50)+(prev>0?.075:.025))
+    :Math.max(0,prev*.55-(netBB>0?.15:.035))
+ }
+ return {clean,add,tune,heatAfter}
+})()
 
 // art
 const glyphs = {
@@ -672,11 +900,150 @@ const categories=['高牌','一对','两对','三条','顺子','同花','葫芦'
 const labels={sb:'小盲',bb:'大盲',bet:'下注',raise:'加注到',check:'过牌',fold:'弃牌',call:'跟注'}
 const players=Array.from({length:10},(_,i)=>i)
 const base={tourney:false,count:6,bb:10,depth:100,interval:5,anon:false,selected:[]}
-function readLocal(key,def){try{return JSON.parse(localStorage.getItem('pklab3.'+key))??def}catch{return def}}
-function writeLocal(key,value){try{localStorage.setItem('pklab3.'+key,JSON.stringify(value));return true}catch{return false}}
-const prefs={sound:false,coach:true,speed:1,...readLocal('settings',{})}
-function savePrefs(){writeLocal('settings',prefs)}
-const past=readLocal('history',[])
+// Independent local records. The byte limit counts two bytes per JS code unit.
+const prefix='pklab3.',historyLimit=1024*1024
+const memoryNames=['单场记忆','永久记忆','渐进遗忘']
+const memoryHints=[
+ '只在本场学习，换桌后从头开始。不会读取或改写长期记忆。',
+ '跨场记住你的打法，每次交手的权重相同。',
+ '跨场记住你的打法。与同一位对手每同桌 40 手，旧观察的权重减半。'
+]
+function rawLocal(key){try{return localStorage.getItem(prefix+key)||''}catch{return null}}
+function readLocal(key,def){try{return JSON.parse(rawLocal(key))??def}catch{return def}}
+function writeLocal(key,value){try{localStorage.setItem(prefix+key,JSON.stringify(value));return true}catch{return false}}
+function removeLocal(key){try{localStorage.removeItem(prefix+key);return true}catch{return false}}
+const prefs={sound:false,coach:true,speed:1,memory:2,saveHistory:true,...readLocal('settings',{})}
+if(![0,1,2].includes(prefs.memory))prefs.memory=2
+function savePrefs(key){
+ // Another window may have changed a different preference.
+ const stored=readLocal('settings',{})||{}
+ return writeLocal('settings',{...stored,[key]:prefs[key]})
+}
+function occupied(key){return (rawLocal(key)?.length||0)*2}
+function bytes(n){
+ if(!n)return '0 KB'
+ return n<historyLimit?Math.max(.1,n/1024).toFixed(1)+' KB':(n/historyLimit).toFixed(2)+' MB'
+}
+
+// New replays omit engine internals. Old records keep their original layout.
+function packReview(s){
+ const hands=s.hands.map(x=>({
+  number:x.number,street:x.street,board:x.board,showdown:x.showdown,
+  players:x.players.map(p=>[p.stack,p.hole,p.total,+p.folded,+p.out]),
+  scores:x.scores,best:x.best,pot:x.pot,pots:x.pots.map(p=>({amount:p.amount,winners:p.winners})),
+  payouts:x.payouts,refunds:x.refunds,
+  log:x.log.map(a=>[a.seat,a.street,a.type,a.amount,a.to,+a.allIn,a.note])
+ }))
+ return {...s,hands,format:2}
+}
+function unpackReview(s){
+ if(s.format!==2)return s
+ return {...s,hands:s.hands.map(x=>({...x,status:'done',
+  players:x.players.map(([stack,hole,total,folded,out],seat)=>({seat,stack,hole,total,folded:!!folded,out:!!out})),
+  log:x.log.map(([seat,street,type,amount,to,allIn,note])=>({seat,street,type,amount,to,allIn:!!allIn,note}))
+ }))}
+}
+let past=[],temporary=null,storeMessage=''
+function savedList(){
+ const text=rawLocal('history')
+ if(text===null)return null
+ if(!text)return []
+ try{
+  const records=JSON.parse(text)
+  if(!Array.isArray(records))return null
+  return records
+ }catch{return null}
+}
+function refreshList(){
+ const saved=savedList()
+ past=temporary?[temporary]:[]
+ if(!saved&&rawLocal('history'))storeMessage='本机复盘无法读取，已保留原记录。'
+ for(const item of saved||[]){
+  try{
+   const s=unpackReview(item)
+   if(!Array.isArray(s.ids)||!Array.isArray(s.hands)||!s.hands.length||
+     s.hands.some(x=>!x.players?.[0]?.hole||!Number.isFinite(x.payouts?.[0])||
+       !Number.isFinite(x.players[0].total)||!Array.isArray(x.log)))throw Error('Invalid replay')
+   past.push(s)
+  }catch{storeMessage='有旧记录暂时无法读取，原记录已保留。'}
+ }
+}
+function persistReview(item){
+ const entries=savedList()
+ let message=''
+ if(!prefs.saveHistory)message='已关闭复盘保存。本场只在本页临时保留。'
+ else if(entries===null)message='无法写入本机存储。本场只在本页临时保留。'
+ else {
+  const text=JSON.stringify([packReview(item),...entries])
+  if(text.length*2>historyLimit)message='本场复盘超出 1 MB 存储上限，仅在本页临时保留。已有复盘均已保留。'
+  else try{localStorage.setItem(prefix+'history',text)}
+  catch{message='浏览器存储不可用或空间不足。本场只在本页临时保留。'}
+ }
+ item.notice=message
+ temporary=message?item:null
+ storeMessage=message
+ refreshList()
+}
+refreshList()
+
+// Persistent modes share observations, choosing lifetime or decayed counts.
+// Session-only play reads/writes a separate table of temporary counters.
+let permanent=Learning.clean(readLocal('memory',[])),localBank=Learning.clean(),heat=[]
+let memoryVolatile=false
+function memoryBank(){return session.memory===0?localBank:permanent}
+function resetLocalLearning(){localBank=Learning.clean();heat=Array(10).fill(0)}
+function observeCompleted(x){
+ for(const p of x.players)if(p.seat&&!p.out){
+  const id=session.ids[p.seat]
+  heat[id]=Learning.heatAfter(heat[id]||0,net(x,p.seat)/x.big)
+ }
+ if(x.players[0].out)return
+ const persistent=session.memory!==0
+ if(persistent&&!memoryVolatile)permanent=Learning.clean(readLocal('memory',[]))
+ const bank=memoryBank()
+ for(const p of x.players){
+  if(!p.seat||p.out)continue
+  const id=session.ids[p.seat]
+  const v=Dealer.view(x,p.seat)
+  v.observer=p.seat
+  v.shownWeak=x.showdown&&!v.players[0].folded&&x.scores[0]!=null?Cards.category(x.scores[0])===0:null
+  Learning.add(bank,id,Observations.measure(v))
+ }
+ if(persistent&&!writeLocal('memory',bank)){
+  if(!memoryVolatile)toast('记忆无法保存，仅在当前页面使用。')
+  memoryVolatile=true
+ }else if(persistent)memoryVolatile=false
+}
+function policyFor(id,v){
+ const hero=v.players[0]
+ const count=v.players.filter(p=>!p.folded&&p.seat!==v.actor).length
+ const weight=hero.folded||hero.out?0:1/Math.max(1,count)
+ return Learning.tune(Bots.profiles[id],memoryBank()[id],session.memory,weight,heat[id]||0)
+}
+function adjustmentSummary(s){
+ return s.ids.map((id,i)=>{
+  if(!i)return null
+  const p=Bots.profiles[id],row=memoryBank()[id]
+  const adjusted=Learning.tune(p,row,s.memory)
+  const shifts=Bots.params.map(({key})=>[key,Math.round(1000*(adjusted[key]-p[key]))])
+    .filter(([,x])=>x).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,3)
+  return {hands:row?.hands||0,shifts}
+ })
+}
+function retireReplays(){
+ temporary=null;storeMessage='';past=[];reviewS=null;unlockId=-1
+ if(session.ended)create({...base,anon:session.anon},true)
+}
+function forget(kind){
+ const ok=removeLocal(kind)
+ if(kind==='memory'){
+  permanent=Learning.clean()
+  resetLocalLearning()
+  memoryVolatile=!ok
+ }else if(ok||!rawLocal(kind))retireReplays()
+ return ok
+}
+
 let session,h,stake,clock,handID=0,fast=false,finishing=false,draft,chosen,dialogView='',closeTarget=null
 let cache=new Map(),audioDevice,alertTimer
 const dialog=$('#dialog')
@@ -725,7 +1092,8 @@ function relativeTime(t){return new Date(t).toLocaleString('zh-CN',{month:'2-dig
 function create(cfg,first=false){
  clearTimeout(clock)
  const ids=first?[0,4,1,3,8]:shuffled(cfg.selected.length?cfg.selected:players).slice(0,cfg.count-1)
- session={...cfg,ids:[10,...ids],hands:[],started:Date.now(),ended:0}
+ session={...cfg,memory:cfg.memory??prefs.memory,ids:[10,...ids],hands:[],started:Date.now(),ended:0}
+ resetLocalLearning()
  finishing=false
  newHand()
 }
@@ -751,9 +1119,9 @@ function archive(){
  finishing=false
  s.ended=Date.now()
  if(s.hands.length){
-  const item={...s,profiles:s.ids.map(i=>Bots.profiles[i]||null)}
-  past.unshift(item)
-  if(!writeLocal('history',past))toast('浏览器存储不可用，本场复盘只在当前页面保留。')
+  s.profiles=s.ids.map(i=>Bots.profiles[i]||null)
+  s.adjustments=adjustmentSummary(s)
+  persistReview(s)
  }
 }
 function opponents(x){return x.players.filter(p=>p.seat&&!p.folded).length}
@@ -784,7 +1152,7 @@ function move(input){
   meta={pay,odds,eligible,pot:h.pot,n:opponents(view),eq:track(view).equity,
     locked:view.players.some(p=>p.seat&&!p.folded&&!p.stack)}
  }else{
-  decision=Bots.decide(Bots.profiles[session.ids[seat]],view)
+  decision=Bots.decide(policyFor(session.ids[seat],view),view)
   meta={reason:decision.reason,bluff:!!decision.bluff}
  }
  const entry=Dealer.act(h,decision)
@@ -812,6 +1180,7 @@ function done(){
  delete h.deck
  if(h.showdown)h.best=h.players.map(p=>bestFive(h,p.seat))
  session.hands.push(h)
+ observeCompleted(h)
  if(!finishing&&h.payouts[0])sound('win')
  if(gameOver())archive()
 }
@@ -1045,18 +1414,19 @@ function render(){renderTop();renderMeta();renderTable();renderControls();render
 // sheets
 let reviewS,reviewAt,profileSeat=1,tableN=5,tableCell=''
 function sheet(name,title,body,width='',back=''){
+ const previous=name==='setup'&&dialogView===name?dialog.querySelector('.sheet-body').scrollTop:0
  clearTimeout(clock)
  dialogView=name;closeTarget=back
  dialog.className=width
  dialog.innerHTML=`<div class="sheet-top">${back?ib('back','back','返回'):''}<h2 id="dialog-title">${title}</h2>${ib('close','close','关闭')}</div><div class="sheet-body">${body}</div>`
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
- dialog.querySelector('.sheet-body').scrollTop=0
+ dialog.querySelector('.sheet-body').scrollTop=previous
 }
 function closeSheet(){dialog.close();dialogView='';dialog.innerHTML='';resume()}
 function reasonForEnd(){
  if(session.ended)return ''
- if(h.status==='done')return '已完成的 '+session.hands.length+' 手将保存在本机，解锁对手底牌和决策记录。'
+ if(h.status==='done')return '已完成 '+session.hands.length+' 手，离桌后可查看对手底牌和决策。'+(prefs.saveHistory?'复盘在容量内保存到本机。':'复盘只在当前页面保留。')
  if(!session.hands.length)return '本手尚未结束，离桌会放弃本手，不计入复盘。'
  return '本手尚未结束，离桌会放弃本手，保留已完成的 '+session.hands.length+' 手。'
 }
@@ -1078,6 +1448,8 @@ function config(){
  ${row('初始筹码',choice('depth',[50,100,200].map(n=>[n,fmt(d.bb*n)+' · '+n+' BB'])))}
  ${d.tourney?row('升盲间隔',choice('interval',[3,5,10].map(n=>[n,n+' 手']))):''}
  ${row('对手身份',choice('anon',[[false,'显示名字'],[true,'匿名头像']]))}
+ ${row('Agent 记忆',choice('memory',memoryNames.map((name,i)=>[i,name])))}
+ <div class="memory-hint">${icon('info',15)}<span>${memoryHints[d.memory]}</span></div>
  ${row('对手选择',choice('custom',[[false,icon('shuffle',16)+'随机匹配'],[true,'指定对手']]))}
  ${custom?`<div class="pickers">${Bots.profiles.map(p=>btn('pick',portrait(p.id)+p.name,d.selected.includes(p.id)?'selected':'',`data-id="${p.id}" aria-pressed="${d.selected.includes(p.id)}"`)).join('')}</div><p class="note">已选 ${d.selected.length} / ${need} 位，入座顺序随机。${d.anon?'开桌后会隐藏名字。':''}</p>`:''}
  <p class="note">${isActive?reasonForEnd():'仅使用虚拟筹码。对手性格和未公开的底牌在整场结束后解锁。'}</p>
@@ -1127,14 +1499,63 @@ function rules(){
  <p>无需补筹码时可以过牌。面对下注可以弃牌、跟注或合法加注。加注金额是本轮投入的总数，最小加注幅度取上次完整加注的幅度。全下可以不足一个完整加注，此时此前行动的玩家可能无法再加注。</p>
  <p>全下只参与自己能覆盖的底池。更多投入另成边池，未被匹配的超额筹码退回。平分时多出的筹码按庄位左起顺序分配。</p>
  <h3>训练设置</h3><p>金额均为虚拟筹码。现金桌固定盲注，输光可重新买入。锦标赛按设定手数升盲，倍率依次为 1、1.5、2、3、4、6…，取整后小盲为大盲的一半。输光即淘汰。</p>
- <p>右上角可切换行动速度。对局中只显示已公开的牌。每手结束可看本手复盘，结束本场可查对手性格、底牌与诈唬。完整场次记录保存在当前浏览器，进行中的牌桌只保留在当前页面。</p>
+ <p>右上角可切换行动速度。对局中只显示已公开的牌。每手结束可看本手复盘，结束本场可查对手性格、底牌与诈唬。进行中的牌桌只保留在当前页面。</p>
+ <h3>Agent 如何学习</h3><p>每位对手只观察同桌的公开行为。它会区分你对它的下注和对其他人的下注，例如你是否常在它持续下注后弃牌。只有正常摊牌才能提供牌力信息。样本少时调整较小，调整有上限。连续失利可能引起短暂情绪波动，换桌时恢复。</p>
+ <p>「单场记忆」仅限本场。另两种模式共用本机的交手统计。「永久记忆」同等看待每次交手，「渐进遗忘」每同桌 40 手将旧观察的权重减半。记忆在每手结算时更新，刷新网页后仍能使用长期记忆。</p>
+ <p>「复盘记录」中可以关闭复盘保存，或分别清除复盘和记忆。两项都保存在当前浏览器中，同一浏览器资料下的使用者会共用这些记录。</p>
  ${btn('matrix',icon('grid')+'起手牌表','soft wide')}</div>`)
 }
+function storagePanel(){
+ const size=occupied('history'),mem=occupied('memory')
+ const hasMemory=mem||permanent.some(Boolean)||localBank.some(Boolean)||heat.some(Boolean)
+ const full=size>=historyLimit
+ return `<div class="local-panel">
+ <div class="local-line"><div><strong>本机复盘</strong><span>${bytes(size)} / 1 MB · 估算</span></div>
+ ${btn('clear-history','清除复盘记录','erase',size||temporary?'':'disabled')}</div>
+ <div class="capacity ${full?'at-limit':''}"><i style="width:${Math.min(100,size*100/historyLimit)}%"></i></div>
+ <div class="local-switch">保存新复盘 ${toggle('save-history',prefs.saveHistory,'保存新复盘')}</div>
+ <div class="local-line agent-line"><div><strong>Agent 记忆</strong><span>${memoryNames[session.memory]} · 本机 ${bytes(mem)}</span></div>
+ ${btn('clear-memory','清除 Agent 记忆','erase',hasMemory?'':'disabled')}</div>
+ </div>
+ ${storeMessage?`<div class="storage-note">${storeMessage}</div>`:''}
+ ${memoryVolatile?'<div class="storage-note">浏览器限制了存储，记忆目前只在本页更新。</div>':''}
+ <p class="note">两项独立保存在当前浏览器。新复盘超过上限时只临时保留最近一场，已有记录不受影响。可在「新牌局」切换记忆模式。</p>`
+}
+function confirmErase(kind){
+ const memory=kind==='memory'
+ const what=memory?'清除 Agent 记忆':'清除复盘记录'
+ const detail=memory?
+ '所有对手都会忘记与你交手的统计，本场的临时记忆也将重置。保留复盘和固定性格。此后只从新结算的手牌学习。':
+ '将移除本浏览器里已结束的复盘记录，包括临时复盘。保留 Agent 的长期记忆。'+(session.ended?'当前已结束的牌桌会回到新桌。':'正在进行的训练仍可继续。')
+ sheet('erase',what,`<p class="copy">${detail}</p><p class="note">清除后无法恢复。</p>
+ <div class="pair">${btn('back','取消','soft')}${btn('erase-'+kind,'确认清除','erase-confirm')}</div>`,'small','history')
+}
+function performErase(kind){
+ const ok=forget(kind)
+ history()
+ const result=ok?(kind==='memory'?'Agent 记忆已重置，复盘记录保留。':'复盘记录已清除，Agent 记忆保留。'):'浏览器阻止了清除，无法确认本机记录已移除。'
+ dialog.querySelector('.sheet-body').insertAdjacentHTML('afterbegin',`<div role="status" class="${ok?'storage-ok':'storage-note'}">${result}</div>`)
+}
+function adaptationReport(s,i,p){
+ const result=s.adjustments?.[i]
+ if(!result)return ''
+ const list=result.shifts.map(([key,d])=>{
+  const param=Bots.params.find(x=>x.key===key)
+  if(!param||!Number.isFinite(d))return ''
+  const value=p[key]
+  return `<div class="shift"><span>${param.label}</span><b>${pct(value)} → ${pct(value+d/1000)}</b><strong>${d>0?'+':''}${(d/10).toFixed(1)}</strong></div>`
+ }).join('')
+ return `<h3>对你的适应</h3><div class="adapt-box">
+ <b>${memoryNames[s.memory]} · 观察 ${fmt(result.hands)} 手</b>
+ ${list?`<p>按本场结束时的记忆，单挑时变化最大的倾向如下。右侧为百分点变化。</p>${list}`:'<p>目前还没有明显变化，继续按原有性格决策。</p>'}
+ </div><p class="note">多人底池中调整幅度会减小，你弃牌后停止针对你的调整。这里保留当时的结果，不包含短期情绪变化。</p>`
+}
+
 function history(){
- const entries=past.map((s,i)=>btn('archive',`<div><strong>${mode(s)} · ${s.count} 人</strong><span>${relativeTime(s.ended)} · ${s.hands.length} 手</span></div><b class="${balance(s)<0?'neg':'pos'}">${plus(balance(s))}</b>${icon('right')}`,'listrow',`data-i="${i}"`)).join('')
- sheet('history','复盘记录',`${!session.ended?`<h3>本场已完成 ${session.hands.length} 手</h3>${session.hands.length?handList(session):'<p class="note">每手结束后，可以回看你的决策和正常摊牌信息。</p>'}`:''}
- <h3>已结束的牌局</h3>${entries||'<p class="note">结束本场后，这里会保存整场复盘。</p>'}
- <p class="note">记录仅保存在当前浏览器。进行中的训练会隐藏对手的行为参数。</p>`)
+ refreshList()
+ const entries=past.map((s,i)=>btn('archive',`<div><strong>${mode(s)} · ${s.count} 人${s===temporary?' · 临时':''}</strong><span>${relativeTime(s.ended)} · ${s.hands.length} 手</span></div><b class="${balance(s)<0?'neg':'pos'}">${plus(balance(s))}</b>${icon('right')}`,'listrow',`data-i="${i}"`)).join('')
+ sheet('history','复盘记录',`${storagePanel()}${!session.ended?`<h3>本场已完成 ${session.hands.length} 手</h3>${session.hands.length?handList(session):'<p class="note">每手结束后，可以回看你的决策和正常摊牌信息。</p>'}`:''}
+ <h3>已结束的牌局</h3>${entries||'<p class="note">暂无已结束的牌局。</p>'}`)
 }
 function handList(s){
  return s.hands.map((x,i)=>btn('review',`<b>第 ${x.number} 手</b><span class="rowcards">${x.players[0].hole.map(mini).join('')||'观战'}</span><span class="muted">${x.showdown?'摊牌':streets[x.street]}</span><b class="${net(x)<0?'neg':'pos'}">${plus(net(x))}</b>${icon('right',16)}`,'listrow',`data-i="${i}"`)).reverse().join('')
@@ -1145,6 +1566,7 @@ function summary(s){
  const stat=balance(s),final=s.tourney&&s.hands.at(-1).players.filter(p=>p.stack).length===1
  sheet('summary','整场复盘',`<div class="rangehead"><strong>${mode(s)} · ${s.count} 人 · ${s.hands.length} 手</strong><strong class="${stat<0?'neg':'pos'}">净变化 ${plus(stat)}</strong></div>
  <p class="note">${relativeTime(s.ended)}${final?'　冠军 '+who(s,winnersFinal(s),true):''}</p>
+ ${s.notice?`<div class="storage-note">${s.notice}</div>`:''}
  <h3>对手档案</h3><div class="profiles">${s.ids.slice(1).map((id,j)=>{
  const i=j+1,p=s.profiles?.[i]||Bots.profiles[id]
  return btn('profile',`${av(s,i,true)}<div><strong>${s.anon?i+' 号 · ':''}${p.name}</strong><span>${p.style}</span></div>${icon('right',14)}`,'prof',`data-i="${i}"`)
@@ -1160,8 +1582,9 @@ function profile(i){
  sheet('profile','对手档案',`<div class="bio">${av(s,i,true)}<div><strong>${p.name}　${p.style}</strong><p>${p.description}</p></div></div>
  <h3>本场表现 · ${rounds.length} 手</h3><p class="copy">自愿入池 VPIP ${pct(vpip/rounds.length)}　翻牌前加注 PFR ${pct(pfr/rounds.length)}<br>有诈唬或半诈唬的手数 ${bluffs.length}　净变化 ${plus(balance(s,i))}</p>
  ${bluffs.map(x=>btn('bluffHand','第 '+x.number+' 手','soft inline',`data-i="${x.number-1}"`)).join('')}
+ ${adaptationReport(s,i,p)}
  <h3>固定行为参数</h3><p class="note">数值表示决策倾向或特定机会下的触发概率。实际频率受牌力、位置和下注压力影响。</p>
- ${Bots.params.map(a=>meter(a.label,p[a.key],a.detail)).join('')}`,'','summary')
+ ${Bots.params.filter(a=>Number.isFinite(p[a.key])).map(a=>meter(a.label,p[a.key],a.detail)).join('')}`,'','summary')
 }
 function review(s,index,from){
  reviewS=s;reviewAt=index
@@ -1207,13 +1630,13 @@ function inputAction(action,data){
   case 'close':closeSheet();break
   case 'back':routeBack();break
   case 'home':window.scrollTo({top:0,behavior:'smooth'});break
-  case 'audio':prefs.sound=!prefs.sound;savePrefs();sound('turn');renderTop();toast(prefs.sound?'音效已开启':'音效已关闭');break
-  case 'speed':prefs.speed=({1:2,2:4,4:0.5,0.5:1})[prefs.speed]||1;savePrefs();renderTop();resume();toast('对手行动速度 '+prefs.speed+'×');break
-  case 'coach':prefs.coach=!prefs.coach;savePrefs();renderCoach();break
+  case 'audio':prefs.sound=!prefs.sound;savePrefs('sound');sound('turn');renderTop();toast(prefs.sound?'音效已开启':'音效已关闭');break
+  case 'speed':prefs.speed=({1:2,2:4,4:0.5,0.5:1})[prefs.speed]||1;savePrefs('speed');renderTop();resume();toast('对手行动速度 '+prefs.speed+'×');break
+  case 'coach':prefs.coach=!prefs.coach;savePrefs('coach');renderCoach();break
   case 'anon':session.anon=!session.anon;render();toast(session.anon?'已隐藏对手的名字和头像':'已显示对手的名字和头像');break
   case 'setup':{
-   const {tourney,count,bb,depth,interval,anon}=session
-   draft={tourney,count,bb,depth,interval,anon,custom:false,selected:[]};config();break
+   const {tourney,count,bb,depth,interval,anon,memory}=session
+   draft={tourney,count,bb,depth,interval,anon,memory,custom:false,selected:[]};config();break
   }
   case 'choose':{
    const k=data.key
@@ -1231,7 +1654,11 @@ function inputAction(action,data){
   case 'create':{
    if(!draft.custom)draft.selected=[]
    if(draft.custom&&draft.count!==draft.selected.length+1)return
-   archive();closeSheet();create(draft);break
+   archive()
+   prefs.memory=draft.memory;savePrefs('memory')
+   closeSheet();create(draft)
+   if(storeMessage)toast(storeMessage)
+   break
   }
   case 'exit':promptExit();break
   case 'end':archive();closeSheet();render();if(session.hands.length)summary(session);break
@@ -1241,6 +1668,14 @@ function inputAction(action,data){
   case 'details':details();break
   case 'rules':rules();break
   case 'history':history();break
+  case 'save-history':
+   prefs.saveHistory=!prefs.saveHistory
+   if(!savePrefs('saveHistory'))storeMessage='设置仅在当前页面有效。'
+   history();break
+  case 'clear-history':confirmErase('history');break
+  case 'clear-memory':confirmErase('memory');break
+  case 'erase-history':performErase('history');break
+  case 'erase-memory':performErase('memory');break
   case 'log':review(session,h.status==='done'?h.number-1:-1,'');break
   case 'report':summary(session);break
   case 'last':review(session,h.number-1,'');break
@@ -1287,6 +1722,26 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{if(e.target.id==='stake'&&e.key==='Enter')e.target.blur()})
 window.addEventListener('beforeunload',e=>{
  if(!session.ended&&(acted()||session.hands.length)){e.preventDefault();e.returnValue=true}
+})
+// Other open tabs should not restore stale observations or saved hands.
+window.addEventListener('storage',event=>{
+ if(event.key===prefix+'memory'||event.key===null){
+  permanent=Learning.clean(readLocal('memory',[]))
+  memoryVolatile=false
+  if(!event.newValue)resetLocalLearning()
+ }else if(event.key===prefix+'settings'){
+  const next=readLocal('settings',{})||{}
+  prefs.saveHistory=next.saveHistory!==false
+  if([0,1,2].includes(next.memory))prefs.memory=next.memory
+ }
+ if(event.key===prefix+'history'||event.key===null){
+  if(!event.newValue){
+   retireReplays()
+   if(['summary','review','profile','unlock'].includes(dialogView)){history();return}
+  }
+  if(dialogView==='unlock'){history();return}
+ }
+ if(dialogView==='history'&&(event.key===null||event.key.startsWith(prefix)))history()
 })
 let layoutWidth
 new ResizeObserver(records=>{
