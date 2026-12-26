@@ -1,0 +1,9 @@
+# Only track the public game and repository documentation.
+*
+!/.gitignore
+!/README.md
+!/docs/
+!/docs/index.html
+!/docs/style.css
+!/docs/pocketlab.js
+!/docs/.nojekyll
