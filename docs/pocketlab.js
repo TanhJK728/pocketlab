@@ -951,12 +951,16 @@ function responseReview(m,name,level,fmtP,bar){
   }else if(m.d)effect='<p>单独去掉同桌观察，显示的行动概率没有明显变化。</p>'
   source=`<section class="mind-data mind-source"><b>${title}</b>
    <div class="mind-counts"><span>你对 ${name}　<b>${+direct} 手</b></span><span>你对其他人　<b>${+peers} 手</b></span></div>
-   <p>${detail}</p>${effect}<p class="mind-caption">各档合并，每手只计一次。同一手发生两类回应时，优先计入直接交锋。</p></section>`
+   <p>${detail}</p>${effect}<p class="mind-caption">上方手数按各档合并，只计近期窗口，一手优先计入直接交锋。判断转变时还会参考更早的汇总。</p></section>`
  }
- const rows=[['对它 · 此前',g.h,g.b],['对它 · 近期',g.r,g.n,true],['对同桌 · 近期',g.p,g.u]]
+ const rows=[['对它 · 此前',g.h,g.b],['对它 · 中间',g.returned?.r,g.returned?.n],['对它 · 近期',g.r,g.n,true],['对同桌 · 近期',g.p,g.u]]
    .filter(([,values])=>values)
  let comparison=''
- if(g.r&&g.h){
+ if(g.returned&&g.r&&g.h){
+  const delta=g.returned.r.map((x,i)=>Math.abs(x-(g.h[i]+g.r[i])/2))
+  const i=delta.indexOf(Math.max(...delta))
+  comparison=`面对 ${name} 时，你的${moves[i]}占比从 ${fmtP(g.h[i])} 变为 ${fmtP(g.returned.r[i])}，近期为 ${fmtP(g.r[i])}。它降低了中间这段打法对预测的影响。`
+ }else if(g.r&&g.h){
   const diff=g.r.map((x,i)=>x-g.h[i])
   const i=diff.reduce((best,x,i)=>Math.abs(x)>Math.abs(diff[best])?i:best,0)
   if(diff[i])comparison=`面对 ${name} 时，你的${moves[i]}占比从 ${fmtP(g.h[i])} ${diff[i]>0?'升至':'降至'} ${fmtP(g.r[i])}。`
@@ -975,7 +979,7 @@ function responseReview(m,name,level,fmtP,bar){
    ${views.map((label,i)=>bar(label,m.w[i])).join('')}</details>`:''
  const caption=g.sources?'只看当时有权反加的回应。表中显示窗口内的原始占比，预测会结合样本量、下注大小和记忆模式。':'只统计可反加的同档回应，每手至多计一次。强度反映样本量和变化幅度。'
  return `${source}${forecast}<section class="mind-data">
-   <div class="mind-signal"><b>${confirmed?'观察到明显转变':'尚未确认打法转变'}</b><span>证据强度 ${+g.c} / 100</span></div>
+   <div class="mind-signal"><b>${g.returned?'更接近原来的打法':confirmed?'观察到明显转变':'尚未确认打法转变'}</b><span>证据强度 ${+g.c} / 100</span></div>
    ${comparison||read?`<p>${comparison}${read}</p>`:''}
    ${rows.length?grid(band,rows):''}
    <p class="mind-caption">${caption}${g.p?'':'暂缺同桌对照，难以判断你是否只针对它。'}</p>

@@ -78,3 +78,46 @@ for(let i=0;i<32;i++){
  }
 }
 console.log('PASS pooled evidence, isolation, exact peer contrast, distinct hands, eligibility, retention and migration')
+
+// Compare branches starting at precisely the same public history.
+for(const id of [5,6,9]){
+ const initial=L.clean()
+ function step(bank,a,i){
+  add(bank,id,action(true,1,a))
+  add(bank,id,action(false,1,cycle[i%8]))
+  L.add(bank,id,{})
+  L.add(bank,id,{})
+ }
+ for(let i=0;i<32;i++)step(initial,i<16?cycle[i%8]:2,i)
+ const back=L.clean(initial),keep=L.clean(initial),switchToCall=L.clean(initial)
+ for(let i=0;i<16;i++){
+  step(back,cycle[i%8],i)
+  step(keep,2,i)
+  step(switchToCall,1,i)
+ }
+ const returned=policy(back,id),persistent=policy(keep,id)
+ assert(returned.evidence.focus.recovered)
+ assert(!returned.evidence.focus.cut)
+ assert.equal(returned.evidence.weights[0],1)
+ assert(persistent.evidence.weights[2]>.5)
+ assert(!persistent.evidence.focus.recovered)
+ assert(!policy(switchToCall,id).evidence.focus.recovered)
+ assert(returned.responseAt[1][2]<persistent.responseAt[1][2])
+ assert.deepEqual(L.clean(JSON.parse(JSON.stringify(back))),back)
+ const {trace}=Mind.play(id,v,back[id],2,0,()=>.4)
+ assert.deepEqual(trace.g.returned,{n:16,r:[0,0,1000]})
+ assert.equal(trace.g.z,0)
+ const old=L.clean(back)
+ delete old[id].anchors
+ assert(L.clean(old)[id].anchors.every(a=>!a.length))
+ const bad=L.clean(back)
+ bad[id].anchors[0][0][3]=bad[id].hands
+ assert.deepEqual(L.clean(bad)[id].anchors[0],[])
+ const saved=JSON.stringify(trace)
+ for(let i=0;i<50;i++)step(back,cycle[i%8],i)
+ assert.equal(back[id].anchors[0].length,6)
+ assert.deepEqual(L.clean(back),back)
+ assert(!policy(back,id).evidence.focus.recovered)
+ assert.equal(saved,JSON.stringify(trace))
+}
+console.log('PASS bounded references, return, persistence, reversal, snapshot, migration and all C roles')

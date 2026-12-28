@@ -23,6 +23,7 @@ const Mind=(()=>{
     const g={k,n:counts(n),b:counts(b),u:counts(u),r:pct(r),h:pct(h),p:pct(p),
       sources:[signal.direct,signal.peer],pool:+signal.pooled,
       c:Math.round(strength*100),z:+cut}
+    if(signal.recovered)g.returned={n:counts(signal.returned.n),r:pct(signal.returned.r)}
     const l=view.legal
     if(l.canRaise){
       const after=view.pot+l.call
@@ -115,7 +116,7 @@ const Mind=(()=>{
       const m=a.note?.m
       if(!m || (seat && seat!==a.seat))return
       const shift=change(m,1)+(m.s.length>2?change(m,2)*2:0)
-      const explained=m.g&&change(m,2)>0?150+(m.g.z?50:0)+(m.g.effect?55:0):0
+      const explained=m.g&&change(m,2)>0?150+(m.g.returned?70:m.g.z?50:0)+(m.g.effect?55:0):0
       const rank=explained+(shift>0?100+shift:0)+(m.o?12:0)+(m.s.length>2?5:0)+a.street
       if(!best || rank>=best.rank)best={index,pos,a,rank}
     }))

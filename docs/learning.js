@@ -178,7 +178,7 @@ const Learning=(()=>{
  const priors=[.34,.40,.46,.51,.57]
  // Each price band stores at most eight blocks of four distinct hands.
  const band=size=>size<2?0:size===2?1:2
- const blockHands=4, maxBlocks=8
+ const blockHands=4, maxBlocks=8, anchorBlocks=6
  const slot=r=>r.own?6*(r.size*3+r.street-1)+3*r.board:peers+3*(r.size*3+r.street-1)
  function stats(src){
   return Array.isArray(src)&&src.length===width&&src.every(x=>Number.isFinite(x)&&x>=0&&x<=1e12)
@@ -197,6 +197,22 @@ const Learning=(()=>{
    return valid?list.map(b=>b.slice()):[]
   })
  }
+ // Keep a bounded older reference for distinguishing a return from a new
+ // change. Only complete evicted blocks qualify, never inferred old votes.
+ function readAnchors(source,series){
+  return series.map((blocks,i)=>{
+   const list=source?.[i]
+   if(blocks.length!==maxBlocks||!Array.isArray(list)||list.length>anchorBlocks)return []
+   let last=blocks.at(-1)[7]
+   for(const b of list){
+    if(!Array.isArray(b)||b.length!==4||!b.every(x=>Number.isFinite(x)&&x>=0)||
+      Math.abs(mass(b)-blockHands)>1e-6||!Number.isSafeInteger(b[3])||
+      b[3]<blockHands||b[3]>last-blockHands)return []
+    last=b[3]
+   }
+   return list.map(b=>b.slice())
+  })
+ }
  // A forced call facing all-in says nothing about passing up a raise.
  // Repeated responses within one hand share a single vote in each band.
  function track(row,context,hand){
@@ -209,15 +225,19 @@ const Learning=(()=>{
    observations.get(k)[r.action]++
    pooled[r.own?0:1][r.action]++
   }
-  for(const [k,actions] of observations)vote(row.bands[k],actions)
+  for(const [k,actions] of observations)vote(row.bands[k],actions,k)
   // Give each hand a single vote across streets and prices. Prefer direct
   // contact when both sources appear in one hand.
   const source=mass(pooled[0])?0:1
-  if(mass(pooled[source]))vote(row.pool[source],pooled[source])
-  function vote(list,actions){
+  if(mass(pooled[source]))vote(row.pool[source],pooled[source],6+source)
+  function vote(list,actions,k){
    if(!list.length||list[0][0]===blockHands){
     list.unshift([0,0,0,0,0,0,0,hand])
-    if(list.length>maxBlocks)list.pop()
+    if(list.length>maxBlocks){
+     const prev=list.pop(),tail=row.anchors[k]
+     tail.unshift([prev[1],prev[2],prev[3],prev[7]])
+     if(tail.length>anchorBlocks)tail.pop()
+    }
    }
    const b=list[0],factor=decay**(hand-b[7])
    b[0]++
@@ -239,6 +259,7 @@ const Learning=(()=>{
    row.bands=readBands(old?.bands,old?.hands||0)
    // Old price tables cannot be pooled without double-counting some hands.
    row.pool=readBands(old?.bands&&old?.pool,old?.hands||0,2)
+   row.anchors=readAnchors(old?.anchors,row.bands.concat(row.pool))
   }
   return row
  }
@@ -319,59 +340,130 @@ const Learning=(()=>{
  const logFit=a=>a.reduce((v,x)=>x>0?v+x*Math.log(x/mass(a)):v,0)
  const mix=(a,b,w)=>a.map((x,i)=>x+(b[i]-x)*w)
  const blank=()=>[0,0,0]
- function contrast(blocks,hands,mode){
-  const raw=blocks.map(b=>b.slice(1,4))
-  const aged=blocks.map((b,i)=>mode===2?b.slice(4,7).map(x=>x*decay**(hands-b[7])):raw[i])
-  const total=raw.reduce(plus,blank()),all=aged.reduce(plus,blank())
-  const count=blocks.reduce((n,b)=>n+b[0],0)
-  let recent=blank(),live=blank(),best=null
-  for(let i=0;i+1<blocks.length;i++){
-   recent=plus(recent,raw[i])
-   live=plus(live,aged[i])
-   const older=except(total,recent).map(x=>Math.max(0,x))
-   const n=mass(recent),b=mass(older)
-   if(n<4-1e-6||b<4-1e-6)continue
-   // Symmetric pseudocounts suppress splits on a single rare action.
-   const a=recent.map(x=>x+.15),z=older.map(x=>x+.15)
-   const gain=2*(logFit(a)+logFit(z)-logFit(plus(a,z)))
-   // Very old blocks cannot revive a forgotten read after a long absence.
-   const oldWeight=Math.max(0,mass(all)-mass(live))
-   const score=gain*Math.min(1,n/6,b/6,oldWeight)
-   if(!best||score>best.score)best={recent,older,live,score,priorEnd:blocks[i+1][7]}
-  }
-  const ref=best||{recent:total,older:blank(),live:all,score:0}
-  const fresh=mode===2&&count?decay**(hands-blocks[0][7]):1
-  const support=clamp(mass(all)/3,0,1)*Math.sqrt(fresh)
-  const change=support*clamp((ref.score-3.6)/6.6,0,1)
-  return {...ref,change,count,all,support,last:blocks[0]?.[7]}
+ // Compare non-overlapping groups. The score is a smoothed likelihood
+ // contrast, not a probability. Small groups and sparse old evidence pay
+ // a penalty before searching across possible changes.
+ function gap(x,y){
+  const a=x.map(t=>t+.15),b=y.map(t=>t+.15)
+  return 2*(logFit(a)+logFit(b)-logFit(plus(a,b)))
  }
- function interpret(own,peer,k,image,pool){
-  const f=priors[k===null?2:k+1],prior=[f,.88-f,.12]
-  function movement(s){
-   const old=smooth(prior,s.older,1.5)
-   return except(smooth(old,s.recent,1),old)
+ const scale=(v,w)=>v.map(x=>x*w)
+ const sub=(a,b)=>a.map((x,i)=>Math.max(0,x-b[i]))
+ function contrast(blocks,hands,mode,anchors){
+  const ends=[],raw=[blank()],aged=[blank()]
+  function append(v,live,last){
+   ends.push(last)
+   raw.push(plus(raw.at(-1),v))
+   aged.push(plus(aged.at(-1),mode===2?scale(live,decay**(hands-last)):v))
   }
-  const direction=movement(own),other=movement(peer)
+  for(const b of blocks)append(b.slice(1,4),b.slice(4,7),b[7])
+  const all=aged.at(-1),count=Math.round(mass(raw.at(-1)))
+  for(const a of anchors)append(a.slice(0,3),a.slice(0,3),a[3])
+  const total=raw.at(-1),fresh=mode===2&&count?decay**(hands-ends[0]):1
+  const support=clamp(mass(all)/3,0,1)*Math.sqrt(fresh)
+  const splits=[]
+  for(let i=1;i<ends.length&&i<=maxBlocks;i++){
+   const recent=raw[i],older=sub(total,recent),live=aged[i]
+   const n=mass(recent),b=mass(older)
+   if(n<4-1e-6)continue
+   const confidence=Math.min(1,n/8,b/8,mass(sub(aged.at(-1),live)))
+   const score=gap(recent,older)*confidence
+   splits.push({i,recent,older,live,score,confidence,priorEnd:ends[i]})
+  }
+  const whole={recent:total,older:blank(),live:all,score:0}
+  const best=splits.reduce((a,b)=>a.score>=b.score?a:b,whole)
+  return {...best,count,all,support,splits,raw,aged,ends,change:support*clamp((best.score-5)/5,0,1)}
+ }
+ // Read the other bettors across the SAME break. Similar earlier play
+ // makes them a useful control. If their responses also changed, test
+ // for common movement instead of treating them as a stable baseline.
+ function compare(own,peer){
+  let best=own,high=0,broad=0
+  for(const s of own.splits){
+   let score=s.score,shared=0
+   const i=peer.ends.findIndex(t=>t<=s.priorEnd+1)
+   if(i>0&&mass(peer.raw[i])>=4-1e-6){
+    const now=peer.raw[i],before=sub(peer.raw.at(-1),now)
+    if(mass(before)>=6&&mass(sub(peer.aged.at(-1),peer.aged[i]))>=.75){
+     const match=clamp(1-gap(s.older,before)/10,0,1)*peer.support
+     const drift=gap(before,now)*Math.min(1,mass(now)/8,mass(before)/8)
+     const controls=plus(before,now)
+     const weight=match*clamp(1-drift/7,0,1)*Math.min(1,2*mass(s.older)/mass(controls))
+     const reference=plus(s.older,scale(controls,weight))
+     // Require movement in the direct sample as well as vs the control.
+     const adjusted=gap(reference,s.recent)*s.confidence
+     score=Math.max(score*.90,Math.min(adjusted,score*1.45+1.2))
+     const common=gap(plus(s.older,before),plus(s.recent,now))
+     const agreement=common-Math.max(s.score,drift)
+     if(agreement>0&&s.score>1.6&&drift>1.6){
+      const joint=common*Math.min(1,mass(now)/8,mass(before)/8)*s.confidence*peer.support
+      shared=clamp((joint-5)/4,0,1)*clamp(agreement/2.4,0,1)
+      score=Math.max(score,joint-1.7)
+     }
+    }
+   }
+   if(score>high){best=s;high=score;broad=shared}
+  }
+  return {...best,score:high,broad}
+ }
+ // A return needs both edges of an excursion. Compare early + recent
+ // against the intervening period, penalizing disagreement between the
+ // two endpoints. Never infer a return from the passage of time alone.
+ function excursion(history){
+  const {raw,aged,splits,support}=history
+  if(support<.5||raw.length<7)return null
+  let best=null
+  for(const s of splits){
+   if(mass(s.recent)<6)continue
+   for(let j=s.i+2;j<=raw.length-3;j++){
+    const early=sub(raw.at(-1),raw[j]),earlyLive=sub(aged.at(-1),aged[j])
+    const middle=sub(raw[j],s.recent)
+    const weight=Math.min(1,mass(earlyLive),mass(s.recent)/8)*support
+    if(weight<.45)continue
+    const start=gap(early,middle),end=gap(s.recent,middle)
+    if(start<2.4||end<2.4)continue
+    const apart=gap(early,s.recent)
+    // A large spike can make even two different endpoint styles look
+    // relatively close. Also require absolute agreement at both ends.
+    const distance=mass(sub(frequencies(early),frequencies(s.recent)))
+    if(apart>4.6||distance>.32||apart>=Math.min(start,end))continue
+    const score=weight*(gap(plus(early,s.recent),middle)-.85*apart)
+    if(score>4&&(!best||score>best.score))
+     best={...s,older:early,middle,score,earlyLive}
+   }
+  }
+  return best
+ }
+ function interpret(history,peer,k,image,pool){
+  const f=priors[k===null?2:k+1],prior=[f,.88-f,.12]
+  const split=compare(history,peer),back=excursion(history)
+  // A convincing ongoing change must not be erased by a weaker excursion.
+  const merit=back?back.score-Math.max(0,split.score-back.score):0
+  const recovery=clamp((merit-5)/5,0,1)
+  const recovered=merit>=10
+  const own={...history,...(recovered?back:split)}
+  const old=smooth(prior,own.older,1.5)
+  const direction=except(smooth(old,own.recent,1),old)
   const increase=direction.map((x,i)=>Math.max(0,x)*(i===1?1+.25*image:i===2?1-.25*image:1))
   const lift=mass(increase)
-  // A stale peer streak cannot corroborate today's change.
-  const overlap=own.priorEnd<peer.last&&peer.priorEnd<own.last
-  const positive=direction.map(x=>Math.max(0,x))
-  const common=mass(positive.map((x,i)=>Math.min(x,Math.max(0,other[i]))))
-  const similarity=common/Math.max(.01,mass(positive),mass(other.map(x=>Math.max(0,x))))
-  const shared=overlap?clamp((similarity-.12)*1.65,0,1):0
-  const broad=shared*clamp((peer.score-1.4)/4.5,0,1)*peer.support
-  const corroboration=broad*clamp((own.score-1.5)/4,0,1)
-  const trend=Math.max(own.change,corroboration*own.support)
+  const broad=split.broad
+  const trend=own.support*clamp((split.score-5.1)/4.8,0,1)*(1-recovery)
   // A preference supports pricing before it supports a claim of reversal.
-  const preference=own.support*Math.min(.20,lift*.35)
+  const preference=own.support*Math.min(.20,lift*.35)*(1-recovery)
   const moved=lift?clamp(trend*.98+(1-trend)*preference,0,.98):0
   const target=lift?moved*(1-broad)/lift:0
   const weights=[1-moved,increase[1]*target,increase[2]*target,moved*broad,increase[0]*target]
-  const strength=Math.max(moved,Math.min(.44,(mass(own.all)+.7*mass(peer.all))/10))
+  const strength=Math.max(moved,Math.min(.44,(mass(own.all)+.7*mass(peer.all))/10),
+    recovered?Math.min(.98,merit/15):0)
+  const returned=recovered?{n:mass(back.middle),r:frequencies(back.middle)}:null
+  const data=mix(own.all,own.live,trend)
+  // Restore the earlier read gradually. Preserve decay and exclude the
+  // middle votes from the recovered estimate, even at a window rollover.
+  const estimate=back?mix(data,plus(back.live,back.earlyLive),recovery):data
   return {k,n:mass(own.recent),b:mass(own.older),u:mass(peer.recent),
    r:frequencies(own.recent),h:frequencies(own.older),p:frequencies(peer.recent),
-   strength,weights,cut:trend>=.55&&moved>=.5,trend,own,others:peer,
+   strength,weights,cut:trend>=.55&&moved>=.5,trend,recovered,returned,estimate,
+   own:{all:own.all},others:{all:peer.all,live:peer.live,change:peer.change},
    direct:pool[0].count,peer:pool[1].count,pooled:k===null}
  }
  // Model continuation and conditional re-raising separately. Only actual
@@ -380,8 +472,7 @@ const Learning=(()=>{
  function forecast(p,local,pooled){
   const conditional=q=>q[2]/Math.max(1e-9,q[1]+q[2])
   function predict(signal){
-   const {own,others,trend,weights}=signal
-   const d=mix(own.all,own.live,trend)
+   const {others,trend,weights,estimate:d}=signal
    const c=mix(others.all,others.live,others.change)
    const trust=(.68+.25*weights[3])/(1+mass(d)/4)*(1-.85*trend*(1-weights[3]))
    const control=trust*Math.min(1,7/Math.max(.01,mass(c)))
@@ -496,19 +587,21 @@ const Learning=(()=>{
   }
   if(!mind)return out
   // Level 3 is an offline comparison withholding other bettors' observations.
-  const read=blocks=>contrast(blocks,row.hands,mode)
   const directOnly=level===3
-  const pool=[read(row.pool[0]),read(directOnly?[]:row.pool[1])]
-  const signals=[0,1,2].map(k=>interpret(read(row.bands[k]),
-    read(directOnly?[]:row.bands[k+3]),k,image,pool))
+  const read=(blocks,k,peer=false)=>directOnly&&peer?contrast([],row.hands,mode,[]):
+   contrast(blocks,row.hands,mode,row.anchors?.[k]||[])
+  const pool=[read(row.pool[0],6),read(row.pool[1],7,true)]
+  const signals=[0,1,2].map(k=>interpret(read(row.bands[k],k),
+    read(row.bands[k+3],k+3,true),k,image,pool))
   const combined=interpret(...pool,null,image,pool)
   const density=s=>mass(s.own.all)+mass(s.others.all)
-  const specific=signals.reduce((a,b)=>a.trend>b.trend||
-   (a.trend===b.trend&&density(a)>=density(b))?a:b)
+  const rank=s=>s.recovered?s.strength:s.trend
+  const specific=signals.reduce((a,b)=>rank(a)>rank(b)||
+   (rank(a)===rank(b)&&density(a)>=density(b))?a:b)
   // V4 retains its contextual baseline. The new two-hand gate requires
   // genuinely distinct observations collected since pooling was introduced.
   if(combined.direct+combined.peer<2||Math.max(density(combined),density(specific))<1.25)return out
-  const focus=density(specific)>=.7*density(combined)||specific.cut?specific:combined
+  const focus=density(specific)>=.7*density(combined)||specific.cut||specific.recovered?specific:combined
   if(focus.pooled)focus.k=specific.k
   const support=Math.max(density(combined),density(specific))
   out.evidence={n,folds,image,applied:true,weights:focus.weights,peers:focus.peer,focus}
