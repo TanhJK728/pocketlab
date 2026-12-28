@@ -859,6 +859,27 @@ function mindBio(id){
  return `<p class="mind-bio"><b>${t} · ${tierNames[t]}</b>　${roles[id]}</p>`
 }
 function mindLink(s,seat){
+ if(s?.ended&&s.mindVersion===3){
+  // Compare the frozen action probabilities with/without observations of
+  // other bettors. Never infer a change from a different hand or opponent.
+  let hits=0,first,peak=0,spot
+  s.hands.forEach((h,i)=>h.log.forEach((a,pos)=>{
+   if(seat&&a.seat!==seat)return
+   const effect=a.note?.m?.g?.effect
+   if(!effect)return
+   const gap=Math.abs(effect[1]-effect[2])
+   if(gap<10)return
+   hits++
+   first??=h.number
+   if(gap>peak){peak=gap;spot={i,pos,a}}
+  }))
+  if(spot){
+   const {i,pos,a}=spot
+   return btn('mind',`${icon('eye',23)}<span><strong>读心复盘 · 同桌观察</strong>
+    <small>从第 ${fmt(+first)} 手起，共 ${hits} 处行动或金额的概率变化达到 1 个百分点。</small>
+    <small>最大变化　${who(s,a.seat,true)} · 第 ${s.hands[i].number} 手 · ${peak/10} 个百分点</small></span>${icon('right',17)}`,'mind-link',`data-i="${i}" data-pos="${pos}"`)
+  }
+ }
  const pick=Mind.highlight(s,seat)
  if(!pick)return s.mindVersion?'<p class="note">还没有可对照的对手决策。</p>':''
  const {index,pos,a}=pick
@@ -891,6 +912,11 @@ function mindSheet(index,pos,from){
   <p class="note">同一局面、牌力估算和情绪，切换记忆条件。实际采用「${layerNames[last]}」。概率精度为 0.1%，极低概率可能显示为 0。</p>`,'',from)
  switchMind(last)
 }
+// A single direction needs at least 3:1 weight against the alternatives
+// before review calls it a clear shift. Preserve legacy review semantics.
+function clearShift(m){
+ return !!m.g?.z&&(!m.g.sources||m.w?.slice(1).some(x=>x>=750))
+}
 // Only consult the frozen decision. The reference price can differ from
 // the chosen action, including when the agent decided to check.
 function responseReview(m,name,level,fmtP,bar){
@@ -913,16 +939,16 @@ function responseReview(m,name,level,fmtP,bar){
  let source=''
  if(g.sources){
   const [direct,peers]=g.sources
-  const title=peers?'同桌观察':'直接交锋'
+  const title=m.d?'同桌观察':'直接交锋'
   let detail=direct?'':'这些记录中还没有直接交锋，先参考你对其他人的反应。'
   if(peers&&direct)detail='先参考你的整体习惯，再结合你对它的反应。'
-  if(!peers)detail='目前只参考你对它的反应。'
+  if(!peers)detail=m.d?'跨档汇总里没有单独计入的同桌手数。分档预测仍会参考同一手或较早保存的同桌回应。':'目前只参考你对它的反应。'
   let effect=''
   if(g.effect){
    const [i,base,actual]=g.effect
    const move=i>0?(m.r?'加注到 ':'下注 ')+fmt(+i):['弃牌',m.c?'跟注':'过牌',m.r?'加注':'下注'][-i]
    effect=`<p>只去掉同桌观察，${name} 的${move}概率为 <b>${fmtP(base)}</b>。加入后为 <b>${fmtP(actual)}</b>。</p>`
-  }else if(peers)effect='<p>单独去掉同桌观察，显示的行动概率没有明显变化。</p>'
+  }else if(m.d)effect='<p>单独去掉同桌观察，显示的行动概率没有明显变化。</p>'
   source=`<section class="mind-data mind-source"><b>${title}</b>
    <div class="mind-counts"><span>你对 ${name}　<b>${+direct} 手</b></span><span>你对其他人　<b>${+peers} 手</b></span></div>
    <p>${detail}</p>${effect}<p class="mind-caption">各档合并，每手只计一次。同一手发生两类回应时，优先计入直接交锋。</p></section>`
@@ -940,15 +966,16 @@ function responseReview(m,name,level,fmtP,bar){
  const pressure=Math.abs(image)<5?'接近平时':image>0?'比平时更主动':'比平时更谨慎'
  const views=['你沿用惯常打法','你更多地跟注','你更多地反加','你对同桌也改变了打法','你更多地弃牌']
  const top=m.w.indexOf(Math.max(...m.w))
- const read=top===3?'它发现你对其他人的回应也出现相似变化，因此降低了对单独反制的判断。':
-  top&&g.z?'它目前更倾向于「'+views[top]+'」。':''
+ const confirmed=clearShift(m)
+ const read=top===3&&(confirmed||!g.sources)?'它发现你对其他人的回应也出现相似变化，因此降低了对单独反制的判断。':
+  top&&confirmed?'它目前更倾向于「'+views[top]+'」。':''
  const hypotheses=m.w?.length===views.length?`<details class="mind-sizes">
    <summary>五种解释的相对权重</summary>
    <p>${name} 估计自己在你眼里${pressure}。它会综合考虑这些解释。</p>
    ${views.map((label,i)=>bar(label,m.w[i])).join('')}</details>`:''
  const caption=g.sources?'只看当时有权反加的回应。表中显示窗口内的原始占比，预测会结合样本量、下注大小和记忆模式。':'只统计可反加的同档回应，每手至多计一次。强度反映样本量和变化幅度。'
  return `${source}${forecast}<section class="mind-data">
-   <div class="mind-signal"><b>${g.z?'观察到明显转变':'尚未确认打法转变'}</b><span>证据强度 ${+g.c} / 100</span></div>
+   <div class="mind-signal"><b>${confirmed?'观察到明显转变':'尚未确认打法转变'}</b><span>证据强度 ${+g.c} / 100</span></div>
    ${comparison||read?`<p>${comparison}${read}</p>`:''}
    ${rows.length?grid(band,rows):''}
    <p class="mind-caption">${caption}${g.p?'':'暂缺同桌对照，难以判断你是否只针对它。'}</p>

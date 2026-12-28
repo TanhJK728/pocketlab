@@ -85,9 +85,11 @@ const Mind=(()=>{
       trace.o=[Math.round(e.n*10),Math.round(e.folds*10),Math.round(e.image*100)]
       if(e.applied){
         trace.w=shares(e.weights)
-        trace.d=e.peers>0?1:0
+        // The pooled count gives precedence to direct responses. A later
+        // street in the very same hand may still inform a peer price band.
+        trace.d=+(e.peers>0||row.bands.slice(3).some(list=>list.length>0))
         trace.g=snapshot(view,policies,e.focus)
-        if(e.peers){
+        if(trace.d){
           const direct=Learning.policy(id,Bots.profiles[id],row,mode,weight,heat,view,3)
           trace.g.effect=peerEffect(Bots.analyze(direct,view,estimate),lists.at(-1))
         }
