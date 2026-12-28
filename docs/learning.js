@@ -447,7 +447,14 @@ const Learning=(()=>{
   const increase=direction.map((x,i)=>Math.max(0,x)*(i===1?1+.25*image:i===2?1-.25*image:1))
   const lift=mass(increase)
   const broad=split.broad
-  const trend=own.support*clamp((split.score-5.1)/4.8,0,1)*(1-recovery)
+  // Two well-populated sources introduce a second search (targeted
+  // versus common movement) at every possible break. Charge for extra
+  // supported cuts once both pooled histories contain three full blocks.
+  // Leave sparse observations and direct-only play untouched.
+  const paired=pool[0].count>=12&&pool[1].count>=12&&peer.count>=12
+  const cuts=paired?history.splits.filter(s=>mass(s.recent)>=8-1e-6&&mass(s.older)>=8-1e-6).length:0
+  const penalty=Math.min(2.25,.70*Math.max(0,cuts-2))
+  const trend=own.support*clamp((split.score-penalty-5.1)/4.8,0,1)*(1-recovery)
   // A preference supports pricing before it supports a claim of reversal.
   const preference=own.support*Math.min(.20,lift*.35)*(1-recovery)
   const moved=lift?clamp(trend*.98+(1-trend)*preference,0,.98):0
@@ -460,6 +467,13 @@ const Learning=(()=>{
   // Restore the earlier read gradually. Preserve decay and exclude the
   // middle votes from the recovered estimate, even at a window rollover.
   const estimate=back?mix(data,plus(back.live,back.earlyLive),recovery):data
+  // Use independent public responses as a weak prior on a return only
+  // when they agree with both endpoints. Never include the intervening run.
+  if(paired&&back&&recovery>0&&mass(peer.all)>=4){
+   const agree=Math.max(gap(back.older,peer.all),gap(back.recent,peer.all))
+   const strength=2*recovery*clamp(1-agree/6,0,1)
+   for(let i=0;i<3;i++)estimate[i]+=strength*peer.all[i]/mass(peer.all)
+  }
   return {k,n:mass(own.recent),b:mass(own.older),u:mass(peer.recent),
    r:frequencies(own.recent),h:frequencies(own.older),p:frequencies(peer.recent),
    strength,weights,cut:trend>=.55&&moved>=.5,trend,recovered,returned,estimate,
