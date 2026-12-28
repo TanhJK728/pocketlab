@@ -7,4 +7,15 @@
 !/docs/index.html
 !/docs/style.css
 !/docs/pocketlab.js
+!/docs/engine.js
+!/docs/bots.js
+!/docs/learning.js
+!/docs/mind.js
+!/docs/mind.css
+!/docs/room.js
+!/docs/room.css
+!/tests/
+!/tests/bots.cjs
+!/tests/learning.cjs
+!/tests/mind.cjs
 !/docs/.nojekyll

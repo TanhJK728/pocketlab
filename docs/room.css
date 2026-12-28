@@ -1,0 +1,194 @@
+/* Table light, felt and reading surfaces */
+:root{
+  --paper:#f7f7f1;--surface:#fff;--wash:#f2f6f2;--gold:#925413;--honey:#fff3de;
+  --muted:#63736d;--sub:#51665f;--edge:#dfe8e1;--dots:#243b341b;
+  --glow:#f3d69b24;--rail:#d5c39a66;--hint:#3a6456;
+  --shadow:0 6px 18px -8px #14392916,0 1px 2px #183c2e06;
+  --pace:1;color-scheme:light
+}
+:root[data-theme=dark]{
+  --paper:#111e1c;--surface:#1c302d;--wash:#142623;--ink:#edf6ef;--edge:#344c46;
+  --sub:#bfd2ca;--muted:#a1b9b0;--teal:#71e2b9;--mint:#20453a;--hint:#c5e7d9;
+  --gold:#ffcc7a;--honey:#493924;--pos:#6de0b6;--neg:#ff998b;--dots:#cfebdb12;
+  --glow:#498a6922;--rail:#edcc8269;--shadow:0 8px 24px -8px #0004,0 1px 2px #0002;
+  color-scheme:dark
+}
+body{
+  background-image:radial-gradient(ellipse at 22% 6%,var(--glow),transparent 62%),
+    radial-gradient(var(--dots) .7px,transparent .8px);
+  background-size:100% 100%,17px 17px
+}
+#top,.panel,dialog,.rangehead select{background:var(--surface)}
+#top{box-shadow:0 1px 6px #11302404}
+.tools .theme{color:var(--sub)}
+.felt{background:linear-gradient(172deg,#47645b,#193e35 38%,#1f3d34 66%,#38604e)}
+.felt:before{border-color:var(--rail)}
+.felt>div{background-image:radial-gradient(ellipse at 49% 41%,#219775,#117d5d 63%,#08513f 99%)}
+.felt>div:before{border-color:#d7f0c253}
+.street i{background:linear-gradient(90deg,transparent,#fff0c6ae)}
+.street i:last-child{transform:scaleX(-1)}
+.pot{box-shadow:inset 0 0 0 1px #eeffeb22,0 3px 10px #0b392a1a}
+.seat .portrait{box-shadow:inset 0 0 0 1px #4e36161a}
+.role .d{background:linear-gradient(110deg,#ffedaa,#ffca61)}
+.back{background:linear-gradient(145deg,#32638a,#273f5b)}
+.back:before{border-color:#ffedbbbf}
+.back:after{content:"";width:26%;aspect-ratio:1;transform:rotate(45deg);background:#ffe6a7;box-shadow:0 0 0 2px #274966}
+.hero.focus .tag{background:linear-gradient(115deg,#10513f,#166651)}
+.won .tag{box-shadow:0 0 0 2.5px #ffbf49,0 0 0 6px #ffda865e,0 3px 8px #43391240}
+.primary{background:linear-gradient(155deg,#0a8c68,#087759);box-shadow:inset 0 1px 0 #ffffff20,0 2px 4px #00624919}
+.primary,.call,.fold{letter-spacing:.01em}
+.ring>div{z-index:1}
+.broad .matrix button{font-variant-numeric:tabular-nums}
+dialog,.rangehead select,.prof,.pickers button,.sheet-top,.listrow+.listrow,.street-title,
+.rankings>div+div,.reveal+.reveal,.readings,.legend>div+div,.links,.sizing .tool,.value,
+.local-panel,.local-line.agent-line{border-color:var(--edge)}
+dialog::backdrop{background:#08281f70;backdrop-filter:blur(5px)}
+.setup>.wide{box-shadow:0 0 0 6px var(--surface),0 12px 0 6px var(--surface)}
+.memory-hint,.storage-ok,.adapt-box,.analysis{background:var(--mint);color:var(--hint)}
+.analysis strong,.choice .on,.choice .on:hover{color:var(--teal)}
+.choice .on,.choice .on:hover{background:var(--surface)}
+.storage-note{color:var(--gold);background:var(--honey)}
+.explain b{color:var(--gold)}
+.best,.choice,.local-panel{background:var(--wash)}
+.copy,.local-switch,.bio p,.adapt-box p{color:var(--sub)}
+.local-line span,.feed span,.readings>div,.legend span,.phase,.sleepy,.no-raise,#events .plain{color:var(--muted)}
+.feed.now span,.feed.now b,.feed.now strong{color:var(--teal)}
+.phase i,.links i,.tools i,.table-info i,.meter>i,.capacity{background:var(--edge)}
+.scroll,.sheet-body{scrollbar-color:var(--edge) transparent}
+#notice{max-width:94vw;width:max-content;text-align:center}
+#coach .links{border-radius:0 0 19px 19px;overflow:hidden}
+#coach .links button{outline-offset:-4px}
+[data-theme=dark] .nav:not(.active),[data-theme=dark] .tool,[data-theme=dark] .plain,
+[data-theme=dark] .table-info,[data-theme=dark] .choice button:not(.on){color:var(--sub)}
+[data-theme=dark] .tools .theme{color:var(--gold)}
+[data-theme=dark] .table-info b{color:var(--ink)}
+[data-theme=dark] .wordmark span,[data-theme=dark] .sizing .tool{color:var(--teal)}
+[data-theme=dark] .nav.active:after,[data-theme=dark] .capacity i,[data-theme=dark] .meter i i{background:#4bc8a1}
+[data-theme=dark] .capacity.at-limit i{background:#f4b461}
+[data-theme=dark] .felt>div{background-image:radial-gradient(ellipse at 48% 42%,#177a62,#0d5e4b 68%,#073d33)}
+[data-theme=dark] .felt{background:linear-gradient(176deg,#36584e,#1a3630,#132d26 68%,#2c4d41);border-color:#35574a}
+[data-theme=dark] .tag{background:#233a36;border-color:#496159;box-shadow:0 4px 9px #02150f4f}
+[data-theme=dark] .identity span{color:#d3e7dd}
+[data-theme=dark] .role b{border-color:#223733}
+[data-theme=dark] .focus .tag{background:#235142;box-shadow:0 0 0 2px #69e5b7,0 0 0 6px #76efb72b,0 4px 12px #001e1d50}
+[data-theme=dark] .won .tag{background:#4d3c24;box-shadow:0 0 0 2px #ffd172,0 0 0 6px #ffd37533}
+[data-theme=dark] .won .identity span{color:#ffe5b6}
+[data-theme=dark] .seat:not(.won) .action-label{background:#0e2621}
+[data-theme=dark] .card{background:linear-gradient(122deg,#faf9ef,#f6f6ee 67%,#e6e9e1)}
+[data-theme=dark] .preset,[data-theme=dark] .value{background:var(--wash);border-color:var(--edge);color:var(--sub)}
+[data-theme=dark] .preset.chosen,[data-theme=dark] .pickers .selected,[data-theme=dark] .value:focus-within{color:var(--teal);background:var(--mint);border-color:#56bf98}
+[data-theme=dark] #sizer{background:linear-gradient(to right,#4ac79d var(--pc),#3f5e56 var(--pc))}
+[data-theme=dark] .toggle:not(.active){background:#546c64}
+[data-theme=dark] .soft,[data-theme=dark] .call{background:var(--mint);color:var(--teal)}
+[data-theme=dark] .fold,[data-theme=dark] .erase{color:#ffb0a4;background:#4a2e2e;border-color:#734141}
+[data-theme=dark] .ring circle:first-child{stroke:#3c544e}
+[data-theme=dark] .ring circle:last-child{stroke:#55d9ac}
+[data-theme=dark] .legend .win{background:#55d9ac}
+[data-theme=dark] .legend .loss{background:#3c544e}
+[data-theme=dark] .listrow>svg:last-child,[data-theme=dark] .prof>svg:last-child,[data-theme=dark] .hint{color:var(--muted)}
+[data-theme=dark] .matrix button{background:color-mix(in srgb,#16785c calc(var(--intensity)*95%),#192c29);color:#eefff6}
+[data-theme=dark] .matrix button.selected{background:#137357}
+[data-theme=dark] dialog::backdrop{background:#031612a8}
+[data-theme=dark] #notice{background:#deefe8;color:#103b31}
+@media(hover:hover){
+  [data-theme=dark] :is(.tool,.preset,.soft,.call,.listrow,.prof,.choice button:not(.on),.pickers button,.links button):hover:not(:disabled){background:#2c5348;color:var(--teal)}
+  [data-theme=dark] :is(.fold,.erase):hover:not(:disabled){background:#683b37}
+  [data-theme=dark] :is(.nav,.plain,.hint):hover{color:var(--teal)}
+  [data-theme=dark] .matrix button:hover{outline-color:var(--teal)}
+}
+@media(min-width:761px) and (max-width:845px){
+  .bar{gap:10px}
+  .tools i{margin:0 4px}
+  .tools .new{padding-inline:12px}
+  .nav{padding-inline:5px}
+}
+@media(max-width:425px){
+  .tools i{display:none}
+  .bar{column-gap:6px}
+  .tools{gap:1px}
+  .tools .new{padding-inline:8px}
+}
+@media(max-width:360px){
+  .tools .new svg,.pace svg{display:none}
+  .tools .pace{min-width:36px;padding-inline:2px}
+  .tools .new{padding-inline:6px}
+  .bar{column-gap:2px}
+  .logo{width:24px}
+}
+
+/* Public actions alone trigger motion. Keep controls and numeric values live. */
+@media(prefers-reduced-motion:no-preference){
+  .hole.dealing{animation:none}
+  .hole.from-button>*{animation:roomDeal calc(290ms * var(--pace)) cubic-bezier(.21,.77,.2,1) var(--lag) backwards}
+  .hole.from-button>*+*{animation-delay:calc(var(--lag) + 65ms * var(--pace))}
+  .hole.dealing:not(.from-button)>*,.reveal-card{animation:roomTurn calc(310ms * var(--pace)) ease-out backwards}
+  .hole.dealing:not(.from-button)>:nth-child(2){animation-delay:50ms}
+  .coin.flying{position:absolute;z-index:4;font-size:clamp(12px,1.95cqw,20px);margin:-.5em;pointer-events:none;animation:roomChip calc(390ms * var(--pace)) cubic-bezier(.28,.66,.26,1) both}
+  .pot.changed b,.identity .changed,.ring.changed strong{animation:roomCount calc(330ms * var(--pace)) ease-out}
+  .pot .room-reel,.identity .room-reel{animation:roomRoll calc(300ms * var(--pace)) cubic-bezier(.18,.7,.28,1)}
+  .sheet-body>.bio,.sheet-body>.mind-spot,.sheet-body>.rangehead{animation:roomUnfold .26s ease-out;transform-origin:top center}
+  #coach .measure:has(.ring.opened){animation:roomUnfold .28s ease-out;transform-origin:top right}
+  .ring.changed strong{display:inline-block}
+  .pot.changed b{animation-delay:calc(175ms * var(--pace))}
+  .tag.arrived{animation:roomNod .3s ease-out}
+  .celebrate .tag{animation:roomWin .51s ease-out}
+  .celebrate .action-label,.put-in{animation:slidechips .2s ease-out}
+  .seat .portrait :is(ellipse[rx="3.7"],ellipse[rx="1.3"],ellipse[rx="10"][ry="13"],ellipse[rx="3"][ry="4"],ellipse[rx="8"][ry="10"],ellipse[rx="3"][ry="3"]){
+    transform-box:fill-box;transform-origin:center;animation:roomBlink 6.3s linear infinite;animation-delay:var(--blink,-1s)
+  }
+  .seat:nth-child(2n){--blink:-2.4s}
+  .seat:nth-child(3n){--blink:-.5s}
+  .seat:nth-child(4n){--blink:-4.7s}
+  .seat:nth-child(5n){--blink:-3.7s}
+  .focus .portrait{animation:roomPonder 1.9s ease-in-out infinite}
+  .dots{display:inline-block;animation:roomDots 1.2s ease-in-out infinite}
+  .ring.opened,.showdown.opened,.sleepy.opened,.feed.opened,.endrow.opened,.acts.opened,.bio,.profiles,.adapt-box,.analysis,.best{
+    animation:roomOpen .23s ease-out
+  }
+  .bio .portrait{animation:roomNod .32s ease-out}
+  .meter i i,.capacity i{transform-origin:left;animation:roomFill .36s ease-out}
+  .ring.opened svg circle:last-child{animation:roomGauge .48s ease-out}
+  dialog[open]{animation:roomOpen .21s ease-out}
+  dialog[open]::backdrop{animation:roomFade .23s ease-out}
+  .prof .portrait,.pickers .portrait,.hero .card{transition:translate .18s ease,rotate .2s ease}
+  @media(hover:hover){
+    :is(.primary,.soft,.call,.fold,.preset,.prof,.pickers button,.tool):hover:not(:disabled,:active){transform:translateY(-1.5px)}
+    :is(.prof,.pickers button):hover .portrait{rotate:-5deg;translate:0 -2px}
+    .hero:not(.folded) .card:hover{translate:0 -4px}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .flying{display:none}
+  dialog::backdrop,*::before,*::after{animation:none!important;transition:none!important}
+}
+@keyframes roomDeal{
+  from{translate:var(--dx) var(--dy);scale:.36;rotate:-22deg;opacity:0}
+  22%{opacity:.85}
+  84%{scale:1.03}
+}
+@keyframes roomTurn{
+  from{transform:perspective(500px) rotateY(89deg);opacity:.24}
+  76%{transform:perspective(500px) rotateY(-6deg)}
+}
+@keyframes roomChip{
+  from{translate:0 0;scale:.56;opacity:0}
+  20%{opacity:1;scale:1.04}
+  85%{opacity:1}
+  to{translate:var(--dx) var(--dy);scale:.65;rotate:130deg;opacity:0}
+}
+@keyframes roomCount{35%{scale:1.09}}
+.identity .room-roll,.pot .room-roll{overflow:hidden;display:inline-block;line-height:1.2;vertical-align:bottom}
+.identity .room-reel,.pot .room-reel{position:relative;display:block}
+.identity .room-prior,.pot .room-prior{position:absolute;bottom:100%;right:0;white-space:nowrap}
+.identity .room-roll span,.identity .room-roll,.pot .room-roll span,.pot .room-roll{font:inherit;color:inherit}
+@keyframes roomRoll{from{translate:0 100%;opacity:.68}}
+@keyframes roomUnfold{from{transform:perspective(660px) rotateX(-9deg) scale(.972);opacity:.45}}
+@keyframes roomNod{from{scale:.94}55%{scale:1.025}}
+@keyframes roomWin{42%{translate:0 -4px;scale:1.035}}
+@keyframes roomBlink{0%,74%,77%,100%{scale:1 1}75.5%{scale:1 .08}}
+@keyframes roomPonder{45%{rotate:-4deg;translate:0 -1.5px}}
+@keyframes roomDots{50%{opacity:.4;translate:0 -1.5px}}
+@keyframes roomOpen{from{opacity:.45;translate:0 5px}}
+@keyframes roomFade{from{opacity:0}}
+@keyframes roomFill{from{scale:0 1}}
+@keyframes roomGauge{from{stroke-dasharray:0 100}}

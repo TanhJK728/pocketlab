@@ -1,0 +1,71 @@
+'use strict';
+
+// Freeze comparisons at decision time. Never replay a deal or read current
+// memory when inspecting archived decisions.
+const Mind=(()=>{
+  // Largest remainders keep percentages on screen at exactly 100%.
+  function shares(values){
+    const sum=values.reduce((a,b)=>a+b,0)
+    if(!sum)return []
+    const precise=values.map(x=>x*1000/sum)
+    const result=precise.map(Math.floor)
+    const order=precise.map((_,i)=>i).sort((a,b)=>(precise[b]-result[b])-(precise[a]-result[a]))
+    const left=1000-result.reduce((a,b)=>a+b,0)
+    for(let i=0;i<left;i++)result[order[i]]++
+    return result
+  }
+  function play(id,view,row,mode,heat,rng=Math.random){
+    const hero=view.players[0], n=view.players.filter(p=>!p.folded && p.seat!==view.actor).length
+    const weight=hero.folded||hero.out||!hero.stack?0:1/Math.max(1,n)
+    const estimate=Cards.equity(view.players[view.actor].hole,view.board,n,300,rng)
+    const stages=Learning.tier(id)==='C'?[0,1,2]:[0,1]
+    const policies=stages.map(level=>Learning.policy(id,Bots.profiles[id],row,mode,weight,heat,view,level))
+    const lists=policies.map(p=>Bots.analyze(p,view,estimate))
+    const decision=Bots.choose(lists.at(-1),rng)
+    // Fold, check/call, then exact raise-to totals shared across policies.
+    const sizes=[...new Set(lists.flat().filter(a=>a.type==='raise').map(a=>a.to))].sort((a,b)=>a-b)
+    const rows=lists.map(list=>{
+      const chances=Array(sizes.length+2).fill(0)
+      for(const a of list){
+        const j=a.type==='raise'?2+sizes.indexOf(a.to):a.type==='fold'?0:1
+        chances[j]+=a.prob
+      }
+      return shares(chances)
+    })
+    for(let i=rows.length-1;i>0;i--)if(rows[i].every((v,j)=>v===rows[i-1][j]))rows[i]=null
+    const last=policies.at(-1), e=last.evidence
+    const trace={p:view.pot,c:view.legal.call,r:view.legal.current,t:sizes,s:rows}
+    if(weight){
+      trace.o=[Math.round(e.n*10),Math.round(e.folds*10),Math.round(e.image*100)]
+      if(e.applied){
+        trace.w=shares(e.weights)
+        trace.d=e.peers>0?1:0
+      }
+      if(view.street && last.confidence>0 && n===1 && hero.stack && view.legal.canRaise)
+        trace.f=policies.slice(1).map(p=>Math.round(p.foldAt[1]*1000))
+    }
+    return {decision,trace}
+  }
+  function row(trace,level){
+    while(level>0 && !trace.s[level])level--
+    return trace.s[level]
+  }
+  function change(m,level){
+    const a=row(m,level),b=row(m,level-1)
+    return a.reduce((sum,x,i)=>sum+Math.max(0,x-b[i]),0)
+  }
+  // Prefer decisions where adaptation changed a distribution.
+  function highlight(s,seat){
+    if(!s?.ended || !s.mindVersion)return null
+    let best=null
+    s.hands.forEach((hand,index)=>hand.log.forEach((a,pos)=>{
+      const m=a.note?.m
+      if(!m || (seat && seat!==a.seat))return
+      const shift=change(m,1)+(m.s.length>2?change(m,2)*2:0)
+      const rank=(shift>0?100+shift:0)+(m.o?12:0)+(m.s.length>2?5:0)+a.street
+      if(!best || rank>=best.rank)best={index,pos,a,rank}
+    }))
+    return best
+  }
+  return Object.freeze({play,row,change,highlight})
+})()
