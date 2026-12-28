@@ -21,3 +21,15 @@
 !/tests/adaptation.cjs
 !/tests/observation.cjs
 !/docs/.nojekyll
+!/docs/studio.js
+!/docs/studio.css
+!/docs/lessons.js
+!/docs/lessons.css
+!/docs/detective.js
+!/docs/detective.css
+!/docs/whatif.js
+!/docs/whatif.css
+!/tests/detective.cjs
+!/tests/whatif.cjs
+!/tests/lessons.cjs
+!/tests/studio.cjs

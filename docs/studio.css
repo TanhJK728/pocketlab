@@ -1,0 +1,103 @@
+/* Training lobby */
+#game[hidden],#studio[hidden],.pl-quiet [data-do=audio],.pl-quiet [data-do=speed]{display:none}
+#studio{max-width:1180px;padding:clamp(20px,4vh,48px) var(--space) 24px;margin:auto;box-sizing:content-box}
+.pl-hero{background:radial-gradient(ellipse at 77% 95%,#30a47d,transparent 65%),linear-gradient(110deg,#103d35,#10614e);color:white;border-radius:26px;display:flex;align-items:center;position:relative;min-height:clamp(260px,23vw,314px);overflow:hidden;box-shadow:0 9px 26px -13px #08302666}
+.pl-hero:before{content:"";position:absolute;inset:9px;border:1px dashed #ffefbb4a;border-radius:18px;pointer-events:none}
+.pl-hero-text{position:relative;padding:36px 0 36px clamp(30px,4.4vw,68px);width:52%;z-index:1}
+.pl-hero-text h1{font-weight:740;font-size:clamp(32px,3.5vw,48px);line-height:1.18;letter-spacing:-.04em;margin:14px 0 12px;color:#fffdf1}
+.pl-hero-text p{margin:0;line-height:1.7;font-size:clamp(14px,1.25vw,16px);color:#d3eee0;text-wrap:balance}
+.pl-eyebrow,.pl-actions,.pl-section,.pl-section>div,.pl-title,.pl-foot,.pl-totals{display:flex;align-items:center}
+.pl-eyebrow{gap:9px;color:#ffe2a5;letter-spacing:.17em;font-weight:750;font-size:11px}
+.pl-eyebrow i{display:block;height:8px;width:8px;border-radius:50%;background:#fada95;box-shadow:0 0 0 4px #fada9517}
+.pl-actions{gap:10px;margin-top:25px}
+.pl-actions button{padding:0 22px;height:45px;color:#173e35;background:#ffe19a;font-weight:650;font-size:15px;border-radius:13px}
+.pl-actions button+button{background:#ffffff12;color:#fff;border:1px solid #ffffff4d}
+.pl-actions button:hover{filter:brightness(1.06);box-shadow:inset 0 0 25px #ffffff27}
+.pl-gather{position:absolute;bottom:-2px;right:2%;width:49%;pointer-events:none}
+.pl-gather svg{width:100%;overflow:visible}
+.pl-section{justify-content:space-between;gap:8px;margin:34px 0 17px}
+.pl-section>div{gap:16px;align-items:baseline}
+.pl-section h2{font-size:22px;letter-spacing:-.5px}
+.pl-section span,.pl-colophon,.pl-section button{font-size:13px;color:var(--muted)}
+.pl-colophon{text-align:center;font-size:12px;margin:30px 0 6px}
+.pl-path{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
+.pl-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;border:1px solid var(--edge);border-radius:19px;background:var(--surface);box-shadow:var(--shadow);text-align:left;overflow:hidden;white-space:normal;transition:transform .22s,box-shadow .22s}
+.pl-picture{height:clamp(97px,9.3vw,128px);display:grid;place-items:center;position:relative;background:var(--tone);isolation:isolate}
+.pl-picture:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 50% 86%,#ffffff66,transparent 70%),radial-gradient(#22373117 .75px,transparent .85px);background-size:100% 100%,12px 12px}
+.pl-picture>span{position:absolute;left:14px;top:12px;font-size:12px;color:#1c443b99;font-weight:700;letter-spacing:.04em}
+.pl-picture svg{width:49%;max-width:124px;transition:transform .24s}
+.pl-academy{--tone:#c6ecdc}.pl-detective{--tone:#f8e4bc}.pl-rivalry{--tone:#ffd8ca}.pl-whatif{--tone:#cfe6f7}.pl-challenge{--tone:#e2ddf9}
+.pl-info{padding:18px clamp(12px,1.4vw,20px) 14px;display:flex;gap:5px;flex-direction:column;flex:1}
+.pl-info small{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--teal)}
+.pl-info strong{font-size:20px;letter-spacing:-.4px}
+.pl-info>span:not(.pl-foot){font-size:13px;line-height:1.65;color:var(--sub);padding-bottom:13px;flex:1}
+.pl-foot{border-top:1px solid var(--edge);padding-top:12px;justify-content:space-between;color:var(--muted);font-size:12px}
+.pl-foot svg{color:var(--teal)}
+@media(hover:hover){
+ .pl-tile:hover{transform:translateY(-4px);box-shadow:0 12px 24px -10px #0e392e32}
+ .pl-tile:hover .pl-picture svg{transform:scale(1.08) rotate(-6deg)}
+ .pl-roster button:hover{border-color:var(--teal)}
+}
+.pl-title{gap:18px;margin:0 0 24px}
+.pl-title h1{font-size:clamp(20px,2.3vw,27px);letter-spacing:-.025em;margin:0}
+.pl-title button{padding:0 13px;height:36px;gap:4px}
+.pl-work{--c:52px;min-width:0}
+.pl-duel{display:grid;grid-template-columns:1.5fr 1fr;gap:22px;align-items:start}
+.pl-duel section{background:var(--surface);padding:clamp(18px,2.4vw,34px);border-radius:22px;border:1px solid var(--edge);box-shadow:var(--shadow);min-width:0}
+.pl-duel h2{font-size:21px}
+.pl-duel p,.pl-recap p{color:var(--muted);line-height:1.65}
+.pl-roster{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.pl-roster button{white-space:normal;justify-content:flex-start;gap:14px;border:1px solid var(--edge);border-radius:15px;padding:12px;text-align:left}
+.pl-roster .portrait{height:48px}
+.pl-roster button[aria-pressed=true]{background:var(--mint);border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.pl-roster b{font-size:16px}
+.pl-roster small{display:block;font-size:12px;margin-top:5px;color:var(--sub)}
+.pl-versus{text-align:center}
+.pl-versus h2{justify-content:center;font-size:25px}
+.pl-versus em{font-size:14px;color:var(--muted)}
+.pl-rival-face{margin:0 auto 20px;width:132px;height:132px}
+.pl-totals{justify-content:space-evenly;gap:8px;background:var(--wash);border-radius:16px;margin:22px 0;padding:19px 6px}
+.pl-totals span{font-size:12px;color:var(--muted)}
+.pl-totals b{display:block;margin-top:5px;font-size:15px;color:var(--ink)}
+.pl-versus p.pl-fine{text-align:left;font-size:13px;margin:18px 0 0}
+.pl-recap{background:var(--wash);border-radius:14px;padding:16px;margin-block:14px}
+.pl-retry{display:flex;width:fit-content;color:var(--teal);margin:4px 0 8px auto;font-size:12px;font-weight:650;gap:4px;background:var(--mint);padding:6px 10px}
+[data-theme=dark] .pl-picture{filter:brightness(.88)}
+@media(max-width:1100px){
+ .bar{gap:16px}.bar nav{gap:2px}.nav{padding-inline:8px}.tools i{margin:0 7px}
+ .pl-roster button{gap:9px;padding:10px}.pl-roster .portrait{height:40px}
+}
+@media(max-width:950px){
+ .bar .nav{padding-inline:4px}.nav svg{display:none}.bar{gap:8px}
+ .pl-info{padding:13px 10px}.pl-info>span:not(.pl-foot){font-size:12px}.pl-picture{height:87px}.pl-duel{grid-template-columns:1.2fr 1fr;gap:14px}
+}
+@media(max-width:760px){
+ .pl-path{display:flex;flex-direction:column;gap:10px}
+ .pl-tile{flex-direction:row;border-radius:16px}
+ .pl-picture{width:25%;height:auto}.pl-picture svg{width:78%;max-width:98px}.pl-picture>span{left:8px;top:6px;font-size:10px}
+ .pl-info{padding:13px 15px;position:relative;gap:2px}
+ .pl-info strong{font-size:18px}.pl-info small{font-size:11px}
+ .pl-info>span:not(.pl-foot){padding:0;font-size:13px}
+ .pl-foot{position:absolute;right:12px;top:16px;border:0;padding:0;gap:5px;font-size:11px}
+ .pl-section{margin:24px 0 14px}.pl-section>div{display:block}.pl-section span{font-size:12px}.pl-section h2{font-size:19px;margin-bottom:3px}
+ .pl-hero-text{padding:24px 0 24px 24px}.pl-hero-text h1{font-size:29px}
+ .pl-actions button{padding:0 14px;font-size:14px;height:40px}
+ .pl-title{gap:12px;margin-bottom:16px}
+ .pl-duel{grid-template-columns:1fr}.pl-roster{gap:7px;margin-top:12px}
+ .pl-versus .pl-rival-face{height:65px;width:65px;margin-bottom:8px}
+ .pl-totals{margin:13px 0;padding-block:10px}
+}
+@media(max-width:600px){
+ .pl-hero{align-items:stretch;min-height:0;border-radius:20px}
+ .pl-hero-text{width:100%;padding:25px 21px}
+ .pl-hero-text p{max-width:76%;font-size:13px}.pl-hero-text h1{margin:10px 0}
+ .pl-gather{width:61%;right:-6%;max-width:300px;bottom:0}
+ .pl-actions{margin-top:14px;gap:7px;flex-direction:column;align-items:flex-start}.pl-actions button{min-width:119px;height:37px}
+ .pl-actions button{padding-inline:13px}.pl-section button{font-size:12px}
+ .pl-roster button{gap:7px;padding:7px}.pl-roster .portrait{height:33px}
+ .pl-roster small{font-size:10px;margin-top:1px}.pl-roster b{font-size:14px}
+ .pl-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pl-duel section{padding:14px}
+}
+@media(min-width:480px) and (max-width:600px){.pl-hero-text p{max-width:46%}.pl-gather{width:60%}}
+@media(max-width:380px){.pl-info{padding:12px}.pl-foot svg{display:none}.pl-gather{width:65%;right:-11%}.pl-actions button{min-width:110px}.pl-actions button{font-size:13px;padding-inline:10px}.pl-hero-text p{max-width:82%}.pl-hero-text h1{font-size:26px}.pl-title h1{font-size:18px}.pl-title{gap:8px}.pl-title button{padding-inline:8px}.pl-roster .portrait{height:28px}}

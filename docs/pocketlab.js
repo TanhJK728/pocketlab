@@ -211,8 +211,8 @@ refreshList()
 // Persistent modes share observations, choosing lifetime or decayed counts.
 // Session-only play reads/writes a separate table of temporary counters.
 let permanent=Learning.clean(readLocal('memory',[])),localBank=Learning.clean(),heat=[]
-let memoryVolatile=false
-function memoryBank(){return session.memory===0?localBank:permanent}
+let memoryVolatile=false,rivalBank=Learning.clean(readLocal('rivalMemory',[])),rivalVolatile=false
+function memoryBank(){return session.rivalry?rivalBank:session.memory===0?localBank:permanent}
 function resetLocalLearning(){localBank=Learning.clean();heat=Array(10).fill(0)}
 function observeCompleted(x){
  for(const p of x.players)if(p.seat&&!p.out){
@@ -221,7 +221,8 @@ function observeCompleted(x){
  }
  if(x.players[0].out)return
  const persistent=session.memory!==0
- if(persistent&&!memoryVolatile)permanent=Learning.clean(readLocal('memory',[]))
+ if(session.rivalry&&!rivalVolatile)rivalBank=Learning.clean(readLocal('rivalMemory',[]))
+ else if(!session.rivalry&&persistent&&!memoryVolatile)permanent=Learning.clean(readLocal('memory',[]))
  const bank=memoryBank()
  for(const p of x.players){
   if(!p.seat||p.out)continue
@@ -232,7 +233,11 @@ function observeCompleted(x){
   v.selfShownWeak=x.showdown&&!p.folded&&x.scores[p.seat]!=null?Cards.category(x.scores[p.seat])===0:null
   Learning.add(bank,id,Observations.measure(v))
  }
- if(persistent&&!writeLocal('memory',bank)){
+ if(session.rivalry){
+  const saved=writeLocal('rivalMemory',bank)
+  if(!saved&&!rivalVolatile)toast('本次宿敌记忆只在当前页面保留。')
+  rivalVolatile=!saved
+ }else if(persistent&&!writeLocal('memory',bank)){
   if(!memoryVolatile)toast('记忆无法保存，仅在当前页面使用。')
   memoryVolatile=true
  }else if(persistent)memoryVolatile=false
@@ -249,19 +254,28 @@ function adjustmentSummary(s){
 }
 function retireReplays(){
  temporary=null;storeMessage='';past=[];reviewS=null;unlockId=-1
- if(session.ended)create({...base,anon:session.anon},true)
+ const leave=returnReview||session.ended&&page==='table'
+ if(session.ended&&h){
+  h=null
+  session={...base,memory:prefs.memory,ids:[10],hands:[],ended:1}
+  for(const id of ['arena','events','controls','coach','meta'])$('#'+id).replaceChildren()
+ }
+ if(leave)go('home')
 }
 function forget(kind){
  const ok=removeLocal(kind)
  if(kind==='memory'){
   permanent=Learning.clean()
+  rivalBank=Learning.clean()
+  rivalVolatile=!removeLocal('rivalMemory')
   resetLocalLearning()
   memoryVolatile=!ok
+  return ok&&!rivalVolatile
  }else if(ok||!rawLocal(kind))retireReplays()
  return ok
 }
 
-let session,h,stake,clock,handID=0,fast=false,finishing=false,draft,chosen,dialogView='',closeTarget=null
+let session={...base,memory:prefs.memory,ids:[10],hands:[],ended:1},h,stake,clock,handID=0,fast=false,finishing=false,draft,chosen,dialogView='',closeTarget=null
 let cache=new Map(),audioDevice,alertTimer
 const dialog=$('#dialog')
 function toast(msg){const el=$('#notice'); el.textContent=msg;el.classList.add('show');clearTimeout(alertTimer);alertTimer=setTimeout(()=>el.classList.remove('show'),2650)}
@@ -285,7 +299,7 @@ function shuffled(list){
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-function mode(s){return s.tourney?'锦标赛':'现金桌'}
+function mode(s){return s.rivalry?'宿敌战':s.tourney?'锦标赛':'现金桌'}
 function pid(s,i,full=false){return i===0?10:(s.anon&&!full?11:s.ids[i])}
 function who(s,i,full=false){const id=pid(s,i,full);return id===10?'你':id===11?'玩家 '+i:Bots.profiles[id].name}
 function av(s,i,full=false){return portrait(pid(s,i,full))}
@@ -312,9 +326,10 @@ function create(cfg,first=false){
  session={...cfg,memory:cfg.memory??prefs.memory,ids:[10,...ids],hands:[],started:Date.now(),ended:0,mindVersion:3}
  resetLocalLearning()
  finishing=false
- newHand()
+ newHand(true)
+ go('table')
 }
-function newHand(){
+function newHand(opening=false){
  const s=session, first=!s.hands.length, last=s.hands.at(-1)
  let stacks=first?s.ids.map(()=>stackIn(s)):last.players.map(p=>p.stack||(!s.tourney?stackIn(s):0))
  const live=stacks.filter(Boolean).length
@@ -327,7 +342,7 @@ function newHand(){
  h.number=s.hands.length+1;h.level=level(s)+1;h.before=stacks
  handID++;fast=false;stake=null;cache.clear()
  if(!finishing)sound('deal')
- if(!finishing)refresh()
+ if(!opening&&!finishing&&page==='table')refresh()
 }
 function archive(){
  const s=session
@@ -336,6 +351,10 @@ function archive(){
  finishing=false
  s.ended=Date.now()
  if(s.hands.length){
+  if(s.rivalry&&s.hands.length===20){
+   const scores=players.map(id=>Studio.stats(ui,id))
+   saveProgress('rivalry',Studio.result(scores,s.ids[1],balance(s)))
+  }
   s.profiles=s.ids.map(i=>Bots.profiles[i]||null)
   s.adjustments=adjustmentSummary(s)
   persistReview(s)
@@ -401,7 +420,7 @@ function done(){
  session.hands.push(h)
  observeCompleted(h)
  if(!finishing&&h.payouts[0])sound('win')
- if(gameOver())archive()
+ if(gameOver()||(session.rivalry&&session.hands.length===20))archive()
 }
 function step(){
  if(h.status==='advance'){Dealer.next(h);if(!finishing)sound('deal')}
@@ -410,7 +429,7 @@ function step(){
 }
 function resume(){
  clearTimeout(clock)
- if(dialog.open||session.ended||h.status==='done'||h.actor===0)return
+ if(page!=='table'||dialog.open||session.ended||h.status==='done'||h.actor===0)return
  const delay=fast?45:Math.round((h.status==='advance'?780:890)/prefs.speed)
  clock=setTimeout(()=>{step();refresh()},delay)
 }
@@ -449,14 +468,103 @@ function feedback(a){
 function btn(action,text,cls='',args=''){return `<button class="${cls}" data-do="${action}" ${args}>${text}</button>`}
 function ib(action,img,label){return btn(action,icon(img,20),'tool',`title="${label}" aria-label="${label}"`)}
 function toggle(action,on,title){return btn(action,'','toggle'+(on?' active':''),`role="switch" aria-checked="${!!on}" aria-label="${title}"`)}
+// The lobby pauses a live table. Only an explicit new session retires it.
+let page='home',dispose=null,returnReview=null
+const modeKeys=['academy','detective','rival','rivalry','challenge']
+const volatile=new Map()
+function readProgress(k,def){
+ return volatile.has(k)?volatile.get(k):readLocal('lab.'+k,def)
+}
+function saveProgress(k,v){
+ if(!modeKeys.includes(k))return false
+ if(writeLocal('lab.'+k,v)){volatile.delete(k);return true}
+ volatile.set(k,v)
+ toast('浏览器未能保存进度，本次仅在当前页面保留。')
+ return false
+}
+const ui={portrait,mini,card,cards,icon,fmt,toast,history,go,read:readProgress,save:saveProgress,
+ home:()=>go('home'),back:()=>{
+  if(!returnReview){go('home');return}
+  const {s,index,from,origin}=returnReview
+  go(origin)
+  review(s,index,from)
+ }}
+function pageName(){
+ const match=location.hash.match(/^#challenge\/(\d{4}-\d{2}-\d{2})$/)
+ return match&&Lessons.validDay(match[1])?match[1]:null
+}
+function go(key,source){
+ if(finishing)return
+ if(key==='table'&&!h){
+  create({...base,memory:prefs.memory},true)
+  return
+ }
+ const day=key==='challenge'&&(Lessons.validDay(source)&&source<=Lessons.today()?source:Lessons.today())
+ if(!['home','table',...Object.keys(Studio.titles)].includes(key))key='home'
+ clearTimeout(clock)
+ if(dialog.open)closeSheet()
+ clearTimeout(clock)
+ $('#notice').classList.remove('show')
+ if(typeof dispose==='function')dispose()
+ dispose=null
+ returnReview=key==='whatif'&&source?.s?{...source,origin:page==='whatif'?'home':page}:null
+ page=key
+ const stage=$('#studio'),table=key==='table'
+ $('#game').hidden=!table
+ stage.hidden=table
+ stage.replaceChildren()
+ const hash=day?'#challenge/'+day:Studio.titles[key]?'#'+key:''
+ if(hash!==location.hash)try{window.history.replaceState(null,'',location.href.split('#')[0]+hash)}catch{}
+ document.title='PocketLab · '+(Studio.titles[key]||'德州训练室')
+ window.scrollTo(0,0)
+ renderTop()
+ if(table){render();resume();return}
+ const live=!session.ended
+ if(key==='home'){
+  Studio.lobby(stage,ui,live?{title:session.rivalry?'宿敌单挑':mode(session),detail:
+   session.count+' 人桌 · 第 '+h.number+(session.rivalry?' / 20':'')+' 手 · 当前净变化 '+plus(balance(session))}:null)
+  return
+ }
+ stage.innerHTML=`<div class="pl-title"><button data-do="studio-back" class="soft">${icon('left',16)}${returnReview?'回到复盘':'大厅'}</button>
+  <h1>${Studio.titles[key]}</h1></div><section class="pl-work"></section>`
+ const root=stage.lastElementChild
+ if(key==='rivalry')Studio.rivals(root,ui,rivalBank,live&&session.rivalry?session.ids[1]:null)
+ if(key==='academy')dispose=Lessons.academy(root,ui)
+ if(key==='challenge')dispose=Lessons.challenge(root,ui,day)
+ if(key==='detective')dispose=Detective.mount(root,ui)
+ if(key==='whatif')dispose=WhatIf.mount(root,ui,returnReview)
+}
+function startDuel(id,confirm=false){
+ if(!Number.isInteger(id)||id<0||id>9)return
+ if(!session.ended&&!confirm){
+  sheet('switch','开始新的宿敌战',`<p class="copy">${reasonForEnd()}</p>
+   <div class="pair">${btn('close','取消','soft')}${btn('accept-duel','结束本场并开战','primary','data-i="'+id+'"')}</div>`,'small')
+  return
+ }
+ archive()
+ if(dialog.open)closeSheet()
+ saveProgress('rival',id)
+ create({...base,count:2,selected:[id],rivalry:true,memory:2})
+}
+function duelSummary(s){
+ if(!s.rivalry)return ''
+ const id=s.ids[1],r=Studio.stats(ui,id)
+ return `<div class="pl-recap"><b>${duelTitle(s)} · 对阵 ${who(s,1,true)}</b>
+ <p>累计 ${Studio.line(r)}　净变化 ${Studio.diff(r.net)}</p>
+ ${btn('mode','宿敌档案'+icon('right',15),'soft','data-key="rivalry"')}</div>`
+}
+function duelTitle(s){
+ return s.hands.length!==20?'未满 20 手，未计胜负':balance(s)>0?'你赢了本场':balance(s)<0?'对手胜出':'本场平局'
+}
+
 function renderTop(){
- $('#top').innerHTML=`<div class="bar"><div class="brand">${logo}</div>
- <nav>${btn('home',icon('table')+'牌桌','nav active')}${btn('history',icon('history')+'复盘记录','nav')}${btn('rules',icon('book')+'玩法规则','nav')}</nav>
- <div class="tools">${Room.button(prefs)}${ib('audio',prefs.sound?'on':'off',prefs.sound?'关闭音效':'开启音效')}${btn('speed',icon('speed',19)+prefs.speed+'×','tool pace','title="调整对手行动速度" aria-label="调整对手行动速度"')}<i></i>${btn('setup',icon('plus',19)+'新牌局','primary new')}</div></div>`
+ $('#top').innerHTML=`<div class="bar"><button class="brand" data-do="lobby" aria-label="PocketLab 训练大厅">${logo}</button>
+ <nav>${btn('lobby',icon('grid')+'训练大厅',page==='table'?'nav':'nav active')}${!session.ended||page==='table'?btn('table',icon('table')+'牌桌',page==='table'?'nav active':'nav'):''}${btn('history',icon('history')+'复盘记录','nav')}${btn('rules',icon('book')+'玩法规则','nav')}</nav>
+ <div class="tools ${page==='table'?'':'pl-quiet'}">${Room.button(prefs)}${ib('audio',prefs.sound?'on':'off',prefs.sound?'关闭音效':'开启音效')}${btn('speed',icon('speed',19)+prefs.speed+'×','tool pace','title="调整对手行动速度" aria-label="调整对手行动速度"')}<i></i>${btn('setup',icon('plus',19)+'新牌局','primary new')}</div></div>`
 }
 function renderMeta(){
  const s=session
- $('#meta').innerHTML=`<div class="table-info"><strong>${icon(s.tourney?'award':'chip',20)}${mode(s)}</strong><i></i><span>盲注 <b>${fmt(h.small)} / ${fmt(h.big)}</b></span>${s.tourney?`<span>Lv.${h.level}</span>`:''}<i></i><span>第 <b>${h.number}</b> 手</span></div>
+ $('#meta').innerHTML=`<div class="table-info"><strong>${icon(s.tourney?'award':'chip',20)}${mode(s)}</strong><i></i><span>盲注 <b>${fmt(h.small)} / ${fmt(h.big)}</b></span>${s.tourney?`<span>Lv.${h.level}</span>`:''}<i></i><span>第 <b>${h.number}${s.rivalry?' / 20':''}</b> 手</span></div>
  <div class="table-info">${s.ended?'<span>本场已结束</span>':btn('anon',icon(s.anon?'hide':'eye',16)+(s.anon?'匿名':'实名'),'plain','title="切换对手名字和头像"')+'<i></i>'+btn('exit',icon('exit',16)+'<span>结束本场</span>','plain','aria-label="结束本场"')}</div>`
 }
 const layouts={
@@ -544,7 +652,7 @@ function renderControls(){
  const c=$('#controls'),s=session
  c.className='panel'
  if(s.ended){
-  c.innerHTML=`<div class="endrow"><div><strong>${gameOver()?who(s,winnersFinal(s))+' 赢得锦标赛':'训练结束'}</strong><div class="muted">共 ${s.hands.length} 手　净变化 ${plus(balance(s))}</div></div><div>${s.hands.length?btn('report','整场复盘','soft'):''}${btn('setup','新牌局','primary')}</div></div>`;return
+  c.innerHTML=`<div class="endrow"><div><strong>${s.rivalry?duelTitle(s):gameOver()?who(s,winnersFinal(s))+' 赢得锦标赛':'训练结束'}</strong><div class="muted">共 ${s.hands.length} 手　净变化 ${plus(balance(s))}</div></div><div>${s.hands.length?btn('report','整场复盘','soft'):''}${s.rivalry?btn('duel','再战 20 手','primary','data-i="'+s.ids[1]+'"'):btn('setup','新牌局','primary')}</div></div>`;return
  }
  if(h.status==='done'){
   const result=winners(h).map(p=>who(s,p.seat)).join('、')
@@ -626,7 +734,7 @@ function renderEvents(){
  $('#events').innerHTML=`<div class="heading"><h2>${icon('records',20)}行动记录</h2>${btn('log','本手详情'+icon('right',14),'plain')}</div><div class="scroll">${html}</div>`
  const scroll=$('#events .scroll');scroll.scrollTop=scroll.scrollHeight
 }
-function render(){renderTop();renderMeta();renderTable();renderControls();renderCoach();renderEvents();Room.render(h,session,fast)}
+function render(){if(page!=='table'||!h)return;renderTop();renderMeta();renderTable();renderControls();renderCoach();renderEvents();Room.render(h,session,fast)}
 
 
 
@@ -645,6 +753,7 @@ function sheet(name,title,body,width='',back=''){
 function closeSheet(){dialog.close();dialogView='';dialog.innerHTML='';resume()}
 function reasonForEnd(){
  if(session.ended)return ''
+ if(session.rivalry)return '本场已完成 '+session.hands.length+' / 20 手。提前结束不计胜负，保留已完成手牌的记忆和复盘。'
  if(h.status==='done')return '已完成 '+session.hands.length+' 手，离桌后可查看对手底牌和决策。'+(prefs.saveHistory?'复盘在容量内保存到本机。':'复盘只在当前页面保留。')
  if(!session.hands.length)return '本手尚未结束，离桌会放弃本手，不计入复盘。'
  return '本手尚未结束，离桌会放弃本手，保留已完成的 '+session.hands.length+' 手。'
@@ -726,32 +835,35 @@ function rules(){
  ${btn('matrix',icon('grid')+'起手牌表','soft wide')}</div>`)
 }
 function storagePanel(){
- const size=occupied('history'),mem=occupied('memory')
- const hasMemory=mem||permanent.some(Boolean)||localBank.some(Boolean)||heat.some(Boolean)
+ const size=occupied('history'),mem=occupied('memory')+occupied('rivalMemory')
+ const lab=modeKeys.reduce((n,k)=>n+occupied('lab.'+k),0)
+ const hasMemory=mem||rivalBank.some(Boolean)||permanent.some(Boolean)||localBank.some(Boolean)||heat.some(Boolean)
  const full=size>=historyLimit
  return `<div class="local-panel">
  <div class="local-line"><div><strong>本机复盘</strong><span>${bytes(size)} / 1 MB · 估算</span></div>
  ${btn('clear-history','清除复盘记录','erase',size||temporary?'':'disabled')}</div>
  <div class="capacity ${full?'at-limit':''}"><i style="width:${Math.min(100,size*100/historyLimit)}%"></i></div>
  <div class="local-switch">保存新复盘 ${toggle('save-history',prefs.saveHistory,'保存新复盘')}</div>
- <div class="local-line agent-line"><div><strong>Agent 记忆</strong><span>${memoryNames[session.memory]} · 本机 ${bytes(mem)}</span></div>
+ <div class="local-line agent-line"><div><strong>Agent 记忆</strong><span>含宿敌 · 本机 ${bytes(mem)}</span></div>
  ${btn('clear-memory','清除 Agent 记忆','erase',hasMemory?'':'disabled')}</div>
+ <div class="local-line agent-line"><div><strong>模式进度</strong><span>本机 ${bytes(lab)}</span></div>${btn('reset-progress','清除模式进度','erase',lab||volatile.size?'':'disabled')}</div>
  </div>
  ${storeMessage?`<div class="storage-note">${storeMessage}</div>`:''}
  ${memoryVolatile?'<div class="storage-note">浏览器限制了存储，记忆目前只在本页更新。</div>':''}
- <p class="note">两项独立保存在当前浏览器。新复盘超过上限时只临时保留最近一场，已有记录不受影响。可在「新牌局」切换记忆模式。</p>`
+ <p class="note">复盘、记忆与模式进度独立保存在当前浏览器。新复盘超过上限时只临时保留最近一场，已有记录不受影响。可在「新牌局」切换记忆模式。</p>`
 }
 function confirmErase(kind){
  const memory=kind==='memory'
  const what=memory?'清除 Agent 记忆':'清除复盘记录'
  const detail=memory?
- '所有对手都会忘记与你交手的统计，本场的临时记忆也将重置。保留复盘和固定性格。此后只从新结算的手牌学习。':
+ '所有对手都会忘记与你交手的统计，包括宿敌记忆，本场的临时记忆也将重置。保留复盘和固定性格。此后只从新结算的手牌学习。':
  '将移除本浏览器里已结束的复盘记录，包括临时复盘。保留 Agent 的长期记忆。'+(session.ended?'当前已结束的牌桌会回到新桌。':'正在进行的训练仍可继续。')
  sheet('erase',what,`<p class="copy">${detail}</p><p class="note">清除后无法恢复。</p>
  <div class="pair">${btn('back','取消','soft')}${btn('erase-'+kind,'确认清除','erase-confirm')}</div>`,'small','history')
 }
 function performErase(kind){
  const ok=forget(kind)
+ if(page==='rivalry')go('rivalry')
  history()
  const result=ok?(kind==='memory'?'Agent 记忆已重置，复盘记录保留。':'复盘记录已清除，Agent 记忆保留。'):'浏览器阻止了清除，无法确认本机记录已移除。'
  dialog.querySelector('.sheet-body').insertAdjacentHTML('afterbegin',`<div role="status" class="${ok?'storage-ok':'storage-note'}">${result}</div>`)
@@ -787,6 +899,7 @@ function summary(s){
  sheet('summary','整场复盘',`<div class="rangehead"><strong>${mode(s)} · ${s.count} 人 · ${s.hands.length} 手</strong><strong class="${stat<0?'neg':'pos'}">净变化 ${plus(stat)}</strong></div>
  <p class="note">${relativeTime(s.ended)}${final?'　冠军 '+who(s,winnersFinal(s),true):''}</p>
  ${s.notice?`<div class="storage-note">${s.notice}</div>`:''}
+ ${duelSummary(s)}
  ${mindLink(s)}
  <h3>对手档案</h3><div class="profiles">${s.ids.slice(1).map((id,j)=>{
  const i=j+1,p=s.profiles?.[i]||Bots.profiles[id]
@@ -821,6 +934,7 @@ function review(s,index,from){
   rounds+=`<h3 class="street-title">${streets[st]} ${x.board.slice(0,[0,3,4,5][st]).map(mini).join('')}</h3>`
   for(const a of x.log.filter(a=>a.street===st)){
    rounds+=`<div class="replay"><span>${person(a.seat)}</span><b>${moveText(a)}</b></div>`
+   if(a.seat===0&&complete&&!['sb','bb'].includes(a.type))rounds+=btn('whatif','如果重来'+icon('arrow',14),'pl-retry','data-pos="'+x.log.indexOf(a)+'"')
    if(a.seat===0&&complete&&a.note){
     const [name,text]=feedback(a)
     rounds+=`<div class="analysis"><strong>${name}</strong><div>权益 ${pct(a.note.eq)} · ${a.note.n} 位对手 · 底池 ${fmt(a.note.pot)}${a.note.pay?' · 跟注门槛 '+pct(a.note.odds):''}</div><p>${text}</p></div>`
@@ -1050,14 +1164,35 @@ function inputAction(action,data){
  switch(action){
   case 'close':closeSheet();break
   case 'back':routeBack();break
-  case 'home':window.scrollTo({top:0,behavior:'smooth'});break
+  case 'lobby':go('home');break
+  case 'table':session.ended&&page!=='table'?create({...base,memory:prefs.memory},true):go('table');break
+  case 'mode':go(data.key);break
+  case 'studio-back':ui.back();break
+  case 'duel':startDuel(i);break
+  case 'accept-duel':startDuel(i,true);break
+  case 'whatif':
+   if(dialogView==='review'&&reviewAt>=0)go('whatif',{s:reviewS,index:reviewAt,action:+data.pos,from:closeTarget})
+   break
+  case 'reset-progress':
+   sheet('reset-progress','清除模式进度',`<p class="copy">移除学院进度、侦探成绩、宿敌战绩和每日挑战的首答记录。保留复盘和对手记忆。清除后无法恢复。</p>
+    <div class="pair">${btn('back','取消','soft')}${btn('erase-progress','确认清除','erase-confirm')}</div>`,'small','history')
+   break
+  case 'erase-progress':{
+   const ok=modeKeys.map(k=>removeLocal('lab.'+k)).every(Boolean)
+   volatile.clear()
+   if(page!=='table')go('home')
+   history()
+   toast(ok?'模式进度已重置':'浏览器阻止了清除')
+   break
+  }
   case 'audio':prefs.sound=!prefs.sound;savePrefs('sound');sound('turn');renderTop();toast(prefs.sound?'音效已开启':'音效已关闭');break
   case 'speed':prefs.speed=({1:2,2:4,4:0.5,0.5:1})[prefs.speed]||1;savePrefs('speed');renderTop();resume();toast('对手行动速度 '+prefs.speed+'×');break
   case 'theme':Room.toggle(prefs);savePrefs('dark');renderTop();$('#top [data-do="theme"]')?.focus({preventScroll:true});break
   case 'coach':prefs.coach=!prefs.coach;savePrefs('coach');renderCoach();Room.coach();break
   case 'anon':session.anon=!session.anon;render();toast(session.anon?'已隐藏对手的名字和头像':'已显示对手的名字和头像');break
   case 'setup':{
-   const {tourney,count,bb,depth,interval,anon,memory}=session
+   const {tourney,count,bb,depth,interval,anon}=session
+   const memory=!h||session.rivalry?prefs.memory:session.memory
    draft={tourney,count,bb,depth,interval,anon,memory,custom:false,selected:[]};config();break
   }
   case 'choose':{
@@ -1108,7 +1243,15 @@ function inputAction(action,data){
     sheet('unlock','查看整场复盘',`<p class="copy">完整档案会揭示对手性格。要查看这场记录，请先结束当前训练。</p><p class="note">${reasonForEnd()}</p><div class="pair">${btn('close','继续游戏','soft')}${btn('unlock','结束本场并查看','primary')}</div>`,'small','history')
    }
    break
-  case 'unlock':{const chosen=past[unlockId];archive();render();summary(chosen);break}
+  case 'unlock':{
+   const chosen=past[unlockId]
+   archive()
+   if(page==='table')render()
+   else if(page==='home'||page==='rivalry')go(page)
+   else renderTop()
+   summary(chosen)
+   break
+  }
   case 'profile':profile(i);break
   case 'mind':
    if(dialogView==='review')mindReturn=closeTarget
@@ -1153,6 +1296,11 @@ window.addEventListener('beforeunload',e=>{
 })
 // Other open tabs should not restore stale observations or saved hands.
 window.addEventListener('storage',event=>{
+ if(event.key===prefix+'rivalMemory'||event.key===null){
+  rivalBank=Learning.clean(readLocal('rivalMemory',[]))
+  rivalVolatile=false
+  if(page==='rivalry'&&!dialog.open)go(page)
+ }
  if(event.key===prefix+'memory'||event.key===null){
   permanent=Learning.clean(readLocal('memory',[]))
   memoryVolatile=false
@@ -1170,15 +1318,23 @@ window.addEventListener('storage',event=>{
   }
   if(dialogView==='unlock'){history();return}
  }
+ if(event.key?.startsWith(prefix+'lab.')||event.key===null){
+  if(!event.newValue)volatile.clear()
+  if(!dialog.open&&(page==='home'||page==='rivalry'||!event.newValue&&['detective','academy','challenge'].includes(page)))go(page,pageName())
+ }
  if(dialogView==='history'&&(event.key===null||event.key.startsWith(prefix)))history()
 })
 let layoutWidth
 new ResizeObserver(records=>{
  const width=records[0].contentRect.width
- if(layoutWidth!==undefined&&(width<620)!==(layoutWidth<620))renderTable()
+ if(page==='table'&&h&&layoutWidth!==undefined&&(width<620)!==(layoutWidth<620))renderTable()
  layoutWidth=width
 }).observe($('#arena'))
-create({...base},true)
-
-
+function landing(){
+ const day=pageName()
+ const name=location.hash.slice(1)
+ go(day?'challenge':Object.hasOwn(Studio.titles,name)?name:'home',day)
+}
+window.addEventListener('hashchange',landing)
+landing()
 })();
