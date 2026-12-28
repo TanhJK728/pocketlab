@@ -30,6 +30,18 @@ button.mind-inline{font-weight:650;margin-left:4px;gap:1px;min-height:26px}
 .mind-data p{margin:3px 0;color:var(--muted)}
 .mind-data .mind-bar>span{width:12em}
 .mind-data .mind-bar>i>i{background:var(--gold)}
+.mind-signal{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+.mind-signal span{background:var(--honey);color:var(--gold);border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600}
+.mind-grid{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;margin:6px 0;text-align:right}
+.mind-grid th,.mind-grid td{padding:6px 9px;font-weight:500}
+.mind-grid th:first-child{width:34%;text-align:left;border-radius:9px 0 0 9px}
+.mind-grid td:last-child{border-radius:0 9px 9px 0}
+.mind-grid thead th,.mind-grid small,.mind-data .mind-caption{font-weight:500;color:var(--muted);font-size:12px}
+.mind-grid thead th{padding-top:2px;padding-bottom:2px}
+.mind-grid small{display:block}
+.mind-current th,.mind-current td{background:var(--mint);color:var(--teal);font-weight:650}
+.mind-current small{color:var(--sub)}
+.mind-data .mind-sizes summary{padding:3px 0}
 @media (prefers-reduced-motion:no-preference){
  .mind-bar>i>i{animation:read-line .32s ease-out}
  @keyframes read-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -43,6 +55,8 @@ button.mind-inline{font-weight:650;margin-left:4px;gap:1px;min-height:26px}
  .mind-nav{gap:4px}
  .mind-step{padding:8px}
  .mind-data .mind-bar>span{width:11.5em}
+ .mind-grid th,.mind-grid td{padding:5px}
+ .mind-grid th:first-child{width:35%}
  .mind-link{padding:12px;font-size:14px}
  .mind-link small{font-size:11px}
 }

@@ -14,6 +14,29 @@ const Mind=(()=>{
     for(let i=0;i<left;i++)result[order[i]]++
     return result
   }
+  // A legal, comparable counterfactual even if the agent checked or folded.
+  // Store percentages and effective sample sizes, never the underlying history.
+  function snapshot(view,policies,signal){
+    const {k,n,b,u,r,h,p,strength,cut}=signal
+    const counts=x=>Math.round(x*10)/10
+    const pct=x=>x?shares(x):null
+    const g={k,n:counts(n),b:counts(b),u:counts(u),r:pct(r),h:pct(h),p:pct(p),
+      c:Math.round(strength*100),z:+cut}
+    const l=view.legal
+    if(l.canRaise){
+      const after=view.pot+l.call
+      const target=l.current+Math.round(after*[.5,.75,1][k])
+      const cap=Math.min(l.maxTo,view.players[0].stack+view.players[0].bet)
+      const to=Math.max(l.minTo,Math.min(target,cap))
+      const quotes=policies.slice(1).map(q=>Bots.quote(q,view,to))
+      if(quotes.every(Boolean)){
+        g.t=to
+        g.j=+quotes[1].canRaise
+        g.x=quotes.map(q=>shares(q.probs))
+      }
+    }
+    return g
+  }
   function play(id,view,row,mode,heat,rng=Math.random){
     const hero=view.players[0], n=view.players.filter(p=>!p.folded && p.seat!==view.actor).length
     const weight=hero.folded||hero.out||!hero.stack?0:1/Math.max(1,n)
@@ -40,8 +63,9 @@ const Mind=(()=>{
       if(e.applied){
         trace.w=shares(e.weights)
         trace.d=e.peers>0?1:0
+        trace.g=snapshot(view,policies,e.focus)
       }
-      if(view.street && last.confidence>0 && n===1 && hero.stack && view.legal.canRaise)
+      if(stages.length===2 && view.street && last.confidence>0 && n===1 && hero.stack && view.legal.canRaise)
         trace.f=policies.slice(1).map(p=>Math.round(p.foldAt[1]*1000))
     }
     return {decision,trace}
@@ -62,7 +86,8 @@ const Mind=(()=>{
       const m=a.note?.m
       if(!m || (seat && seat!==a.seat))return
       const shift=change(m,1)+(m.s.length>2?change(m,2)*2:0)
-      const rank=(shift>0?100+shift:0)+(m.o?12:0)+(m.s.length>2?5:0)+a.street
+      const explained=m.g&&change(m,2)>0?150+(m.g.z?50:0):0
+      const rank=explained+(shift>0?100+shift:0)+(m.o?12:0)+(m.s.length>2?5:0)+a.street
       if(!best || rank>=best.rank)best={index,pos,a,rank}
     }))
     return best

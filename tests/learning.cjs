@@ -39,7 +39,10 @@ function policy(id,level,weight=1,mode=1){
 for(const id of [8,4,6,5,9]){
   L.add(bank,id,call)
   assert.equal(policy(id,2).confidence,0)
-  if(L.tier(id)==='C')assert.deepEqual(bank[id].odds,[0,0,0,0])
+  if(L.tier(id)==='C'){
+    assert.equal(policy(id,2).evidence.applied,undefined)
+    assert.equal(bank[id].bands[0][0][0],1)
+  }
   for(const a of [fold,call,fold,call,fold]) L.add(bank,id,a)
   const prior=policy(id,2).evidence.weights[1]
   for(const a of [call,call,call])L.add(bank,id,a)
@@ -56,7 +59,7 @@ for(const id of [8,4,6,5,9]){
     assert(image>0 && mind.foldAt[1]<memory.foldAt[1])
     assert(Math.abs(weights.reduce((a,b)=>a+b)-1)<1e-10)
     assert(weights[1]>prior) // calls lend support to H1
-    assert.equal(bank[id].odds[3],0) // no other opponents for drift
+    assert.equal(weights[3],0) // no other opponents for drift
     if(id===5)assert(mind.slow<memory.slow)
     if(id===9)assert(mind.maskSizes>0)
     if(id===6)assert(mind.bluff<memory.bluff)
@@ -71,15 +74,29 @@ assert(Math.abs(countCalls()/before-.5)<.0001)
 const legacy=L.clean(bank.map(row=>row&&({all:row.all,recent:row.recent,hands:row.hands})))
 assert.deepEqual(legacy[6].all,bank[6].all)
 assert.equal(legacy[6].long.reduce((a,b)=>a+b),0)
-// Against a passive image, the raise hypothesis is scored only when
-// raising was legal. A similar pattern vs peers gives H3 distinct evidence.
+// Legacy tables retain useful stats but their old four-way scores cannot
+// be interpreted as five-way evidence. Invalid blocks are reset in isolation.
+const old=JSON.parse(JSON.stringify(bank))
+delete old[6].bands
+old[6].odds=[0,4,-1,1]
+const upgraded=L.clean(old)[6]
+assert.deepEqual(upgraded.short,bank[6].short)
+assert.deepEqual(upgraded.bands,[[],[],[],[],[],[]])
+assert(!L.policy(6,Bots.profiles[6],upgraded,1,1,0,view).evidence.applied)
+old[5].bands[0][0][2]=-1
+assert.deepEqual(L.clean(old)[5].bands[0],[])
+assert.deepEqual(L.clean(old)[5].bands[2],bank[5].bands[2])
+
+// Keep separate opportunity counts for direct and peer responses.
 const trial=L.clean()
 for(const a of [check,check,check,check])L.add(trial,6,a)
 L.add(trial,6,measure([[1,1,'bet',10,true],[1,0,'call',10]]))
-assert.equal(trial[6].odds[2],0)
+assert.deepEqual(trial[6].bands[0],[])
 L.add(trial,6,measure([[1,1,'bet',10],[1,0,'raise',30],[1,1,'fold',10]]))
-assert(trial[6].odds[2]>0)
+assert.equal(trial[6].bands[0][0][3],1)
 L.add(trial,6,other)
-L.add(trial,6,measure([[1,1,'bet',10],[1,0,'fold']]))
-assert(trial[6].odds[3]>0)
-console.log('PASS: public signals, attribution, tiers, likelihoods, styles, isolation, migration and decay')
+assert.equal(trial[6].bands[3][0][1],1)
+const sameHand=measure([[1,1,'bet',10],[1,0,'call',10],[2,1,'bet',20],[2,0,'fold']])
+L.add(trial,6,sameHand)
+assert.deepEqual(trial[6].bands[0][0].slice(0,4),[2,.5,.5,1])
+console.log('PASS public signals, attribution, tiers, eligible responses, styles, isolation, migration and decay')

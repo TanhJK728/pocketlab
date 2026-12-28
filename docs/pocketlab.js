@@ -309,7 +309,7 @@ function relativeTime(t){return new Date(t).toLocaleString('zh-CN',{month:'2-dig
 function create(cfg,first=false){
  clearTimeout(clock)
  const ids=first?[0,4,6,3,8]:shuffled(cfg.selected.length?cfg.selected:players).slice(0,cfg.count-1)
- session={...cfg,memory:cfg.memory??prefs.memory,ids:[10,...ids],hands:[],started:Date.now(),ended:0,mindVersion:1}
+ session={...cfg,memory:cfg.memory??prefs.memory,ids:[10,...ids],hands:[],started:Date.now(),ended:0,mindVersion:2}
  resetLocalLearning()
  finishing=false
  newHand()
@@ -850,7 +850,7 @@ function mindBio(id){
   '谨慎挑牌，观察到你频繁再加注后会调整防守。',
   '留意你在哪一轮退让，调整持续下注的频率。',
   '留意自己的形象，调整慢打与过牌加注的时机。',
-  '比较你对它和对别人的反应，判断你是否在抓诈唬。',
+  '比较你对它和对同桌的反应，判断你是否改变了跟注、反加或弃牌的习惯。',
   '格外留意你在后位加注，调整对偷盲的防守。',
   '偏好冒险，结合你面对下注的反应调整施压。',
   '观察你对大小注的反应，减少下注尺度透露的牌力信息。'
@@ -891,6 +891,51 @@ function mindSheet(index,pos,from){
   <p class="note">同一局面、牌力估算和情绪，切换记忆条件。实际采用「${layerNames[last]}」。概率精度为 0.1%，极低概率可能显示为 0。</p>`,'',from)
  switchMind(last)
 }
+// Only consult the frozen decision. The reference price can differ from
+// the chosen action, including when the agent decided to check.
+function responseReview(m,name,level,fmtP,bar){
+ const g=m.g
+ const moves=['弃牌','跟注','反加']
+ const grid=(heading,rows)=>`<table class="mind-grid">
+   <thead><tr><th scope="col">${heading}</th>${moves.map(key=>`<th scope="col">${key}</th>`).join('')}</tr></thead>
+   <tbody>${rows.map(([label,values,count,accent])=>`<tr${accent?' class="mind-current"':''}>
+   <th scope="row">${label}${count==null?'':`<small>有效 ${+count} 次</small>`}</th>
+   ${values.map(v=>`<td>${fmtP(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+ let forecast=''
+ if(g.x){
+  const rows=[['交手记忆',g.x[0]]]
+  if(level===2)rows.push(['心理博弈',g.x[1],null,true])
+  forecast=`<section class="mind-data"><b>若 ${name} ${m.r?'加注到':'下注'} ${fmt(+g.t)}，你会怎么做？</b>
+   ${grid('预测模型',rows)}${g.j?'':'<p>这个金额下，你只能弃牌或跟注。</p>'}</section>`
+ }
+ if(level!==2)return forecast
+ const band=['半池及以下档','四分之三池档','满池及以上档'][g.k]
+ const rows=[['对它 · 此前',g.h,g.b],['对它 · 近期',g.r,g.n,true],['对同桌 · 近期',g.p,g.u]]
+   .filter(([,values])=>values)
+ let comparison=''
+ if(g.r&&g.h){
+  const diff=g.r.map((x,i)=>x-g.h[i])
+  const i=diff.reduce((best,x,i)=>Math.abs(x)>Math.abs(diff[best])?i:best,0)
+  if(diff[i])comparison=`面对 ${name} 时，你的${moves[i]}占比从 ${fmtP(g.h[i])} ${diff[i]>0?'升至':'降至'} ${fmtP(g.r[i])}。`
+ }else if(g.r)comparison='同档的早期记录还不足以和近期比较。'
+ else comparison='近期还没有你对它的同档回应。'
+ const image=m.o[2]
+ const pressure=Math.abs(image)<5?'接近平时':image>0?'比平时更主动':'比平时更谨慎'
+ const views=['你沿用惯常打法','你更多地跟注','你更多地反加','你对同桌也改变了打法','你更多地弃牌']
+ const top=m.w.indexOf(Math.max(...m.w))
+ const read=top===3?'它发现你对其他人的回应也出现相似变化，因此降低了对单独反制的判断。':
+  top&&g.z?'它目前更倾向于「'+views[top]+'」。':''
+ const hypotheses=m.w?.length===views.length?`<details class="mind-sizes">
+   <summary>五种解释的相对权重</summary>
+   <p>${name} 估计自己在你眼里${pressure}。它会综合考虑这些解释。</p>
+   ${views.map((label,i)=>bar(label,m.w[i])).join('')}</details>`:''
+ return `${forecast}<section class="mind-data">
+   <div class="mind-signal"><b>${g.z?'观察到明显转变':'尚未确认打法转变'}</b><span>证据强度 ${+g.c} / 100</span></div>
+   ${comparison||read?`<p>${comparison}${read}</p>`:''}
+   ${rows.length?grid(band,rows):''}
+   <p class="mind-caption">只统计可反加的同档回应，每手至多计一次。强度反映样本量和变化幅度。${g.p?'':'暂缺同桌对照，难以判断你是否只针对它。'}</p>
+   ${hypotheses}</section>`
+}
 function switchMind(level){
  if(!mindSelection||!session.ended||!reviewS?.ended)return
  const {m,a,name,last}=mindSelection
@@ -908,10 +953,14 @@ function switchMind(level){
  const main=diff.reduce((best,x,i)=>Math.abs(x)>Math.abs(diff[best])?i:best,0)
  let explain='只考虑原有性格、当前牌局和短期情绪。'
  if(level){
-  const prefix=level===1?'加入交手记忆':'加入心理推断'
+  const prefix=level===1?'加入交手记忆':m.g?'结合你对相近下注的回应':'加入心理推断'
   if(!m.o)explain='你已弃牌、全下或离桌，这次决策没有针对你的调整。'
   else if(diff[main])explain=`${prefix}后，${keys[main]}概率从 ${fmtP(previous[main])} 变成 ${fmtP(now[main])}。`
-  else if(Mind.change(m,level))explain=`${prefix}后，总体行动概率不变，下注尺度的分布有变化。`
+  else if(Mind.change(m,level)){
+   const shifts=m.t.map((_,i)=>selected[i+2]-prior[i+2])
+   const i=shifts.reduce((best,x,i)=>Math.abs(x)>Math.abs(shifts[best])?i:best,0)
+   explain=`${prefix}后，${keys[2]}总概率不变，${m.r?'加注到':'下注'} ${fmt(m.t[i])} 的概率从 ${fmtP(prior[i+2])} 变成 ${fmtP(selected[i+2])}。`
+  }
   else if(level===2&&!a.street)explain='翻牌前根据性格和交手记忆决策。心理博弈从翻牌圈开始。'
   else explain=prefix+'后，这次决策的概率没有明显变化。'
  }
@@ -919,9 +968,10 @@ function switchMind(level){
  if(m.o&&level){
   const [n,folds,image]=m.o,condition=a.street?'翻牌后下注或加注':'翻牌前再加注（3-bet）'
   const counts=n?`面对 ${name} 的${condition}，${reviewS.memory===2?'你弃牌的加权次数为 '+folds/10+'，加权回应次数为 '+n/10:'你在 '+n/10+' 次回应中弃牌 '+folds/10+' 次'}。`:`还没观察到你如何应对它的${condition}。`
-  const fold=m.f?`<p>假设施压半池，预计你弃牌 <b>${fmtP(m.f[level-1])}</b>。</p>`:''
-  observations=`<div class="mind-data"><b>当时的交手记忆</b><p>${counts}</p>${fold}</div>`
-  if(level===2&&a.street){
+  const fold=m.f&&!m.g?`<p>假设施压半池，预计你弃牌 <b>${fmtP(m.f[level-1])}</b>。</p>`:''
+  const memory=`<div class="mind-data"><b>当时的交手记忆</b><p>${counts}</p>${fold}</div>`
+  observations=m.g?responseReview(m,name,level,fmtP,bar)+memory:memory
+  if(level===2&&a.street&&!m.g){
    const signals=['你沿用原来的习惯','你在抓它的诈唬','你在攻击它的谨慎','你对其他人也改变了打法']
    const pressure=Math.abs(image)<5?'接近平时':image>0?'比平时更主动':'比平时更谨慎'
    const enough=m.w?.length===4

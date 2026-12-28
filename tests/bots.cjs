@@ -130,3 +130,37 @@ other.players[2].seat=2
 other.actor=2
 assert.deepEqual(policy({...theo,...active},other,.08),policy({...theo,...tight},other,.08))
 console.log('Pricing, effective stacks, distribution normalization, adaptation, size masking and no transfer of human fold estimates to another player passed.')
+
+// Hold fold predictions and personality fixed. Change only the fraction of
+// continuing players expected to raise instead of calling.
+const buckets=fn=>Array.from({length:5},(_,i)=>fn(i))
+const remembered={
+  ...theo,confidence:.7,foldAt:buckets(()=>.45),
+  responseAt:buckets(()=>[.45,.45,.10]),
+  lockedAt:buckets(()=>[.42,.58,0])
+}
+const fighting={
+  ...remembered,responseAt:buckets(()=>[.45,.25,.30]),
+  adaptAt:buckets(()=>[0,-.20,.20])
+}
+assert.deepEqual(Bots.quote(fighting,deep,50),{index:1,canRaise:true,probs:[.45,.25,.30]})
+assert.equal(Bots.quote(fighting,{__proto__:deep,pot:120},50).index,0)
+assert.deepEqual(Bots.quote(fighting,minimum,150),{index:1,canRaise:true,probs:[.45,.25,.30]})
+assert.deepEqual(Bots.quote(fighting,shortRival,135),{index:1,canRaise:false,probs:[.42,.58,0]})
+assert.deepEqual(Bots.quote(fighting,humanSpot(27,3,20),27),{index:0,canRaise:false,probs:[.42,.58,0]})
+for (const invalid of [9,50.5,501,NaN]) assert.equal(Bots.quote(fighting,deep,invalid),null)
+assert.equal(Bots.quote(fighting,minimum,99),null)
+assert.equal(Bots.quote(fighting,other,50),null)
+assert.equal(Bots.quote(theo,deep,50),null)
+assert.equal(Bots.quote(fighting,humanSpot(500,0),50),null)
+assert.equal(Bots.quote(fighting,{__proto__:deep,legal:{...deep.legal,canRaise:false}},50),null)
+const three={__proto__:deep,players:deep.players.concat({seat:2,stack:500,total:50,bet:0})}
+assert.equal(Bots.quote(fighting,three,50),null)
+assert.deepEqual(policy(fighting,three,.35),policy(remembered,three,.35))
+assert.deepEqual(policy({...fighting,confidence:0},deep,.35),policy(theo,deep,.35))
+const locked=humanSpot(30)
+assert.deepEqual(policy(fighting,locked,.91),policy(remembered,locked,.91))
+assert(totalRaise(policy(fighting,deep,.35))<totalRaise(policy(remembered,deep,.35)))
+const flop=humanSpot(500,1)
+assert(totalRaise(policy(fighting,flop,.93))>totalRaise(policy(remembered,flop,.93)))
+console.log('Three-way response pricing, legal targets, locked action and strength-sensitive changes passed.')

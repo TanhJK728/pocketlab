@@ -176,15 +176,53 @@ const Learning=(()=>{
  const pulse=Math.pow(.5,1/7)
  const round=x=>Math.round(x*1e5)/1e5
  const priors=[.34,.40,.46,.51,.57]
- const initial=[.57,.16,.12,.15]
+ // Each price band stores at most eight blocks of four distinct hands.
+ const band=size=>size<2?0:size===2?1:2
+ const blockHands=4, maxBlocks=8
  const slot=r=>r.own?6*(r.size*3+r.street-1)+3*r.board:peers+3*(r.size*3+r.street-1)
  function stats(src){
   return Array.isArray(src)&&src.length===width&&src.every(x=>Number.isFinite(x)&&x>=0&&x<=1e12)
     ?src.slice():empty()
  }
- function scores(src){
-  return Array.isArray(src)&&src.length===4&&src.every(x=>Number.isFinite(x)&&Math.abs(x)<=6)
-    ?src.slice():[0,0,0,0]
+ function readBands(source,hands){
+  return Array.from({length:6},(_,i)=>{
+   const list=source?.[i]
+   if(!Array.isArray(list)||list.length>maxBlocks)return []
+   // [hand count, raw F/C/R, decayed F/C/R, last hand number].
+   const valid=list.every((b,j)=>Array.isArray(b)&&b.length===8&&
+    b.every(x=>Number.isFinite(x)&&x>=0)&&Number.isInteger(b[0])&&
+    b[0]>=1&&b[0]<=blockHands&&(!j||b[0]===blockHands)&&
+    Math.abs(b[1]+b[2]+b[3]-b[0])<1e-6&&b.slice(4,7).every((x,k)=>x<=b[k+1]+.0001)&&
+    Number.isSafeInteger(b[7])&&b[7]>=b[0]&&b[7]<=hands&&(!j||b[7]<list[j-1][7]))
+   return valid?list.map(b=>b.slice()):[]
+  })
+ }
+ // A forced call facing all-in says nothing about passing up a raise.
+ // Repeated responses within one hand share a single vote in each band.
+ function track(bands,context,hand){
+  if(!context?.responses?.length)return
+  const observations=new Map()
+  for(const r of context.responses){
+   if(!r.canRaise)continue
+   const k=band(r.size)+(r.own?0:3)
+   if(!observations.has(k))observations.set(k,[0,0,0])
+   observations.get(k)[r.action]++
+  }
+  for(const [k,actions] of observations){
+   const list=bands[k]
+   if(!list.length||list[0][0]===blockHands){
+    list.unshift([0,0,0,0,0,0,0,hand])
+    if(list.length>maxBlocks)list.pop()
+   }
+   const b=list[0],factor=decay**(hand-b[7])
+   b[0]++
+   b[7]=hand
+   for(let i=0;i<3;i++){
+    const share=actions[i]/mass(actions)
+    b[1+i]+=share
+    b[4+i]=round(b[4+i]*factor+share)
+   }
+  }
  }
  function extend(row,id,old){
   if(tier(id)!=='A'){
@@ -193,8 +231,7 @@ const Learning=(()=>{
   }
   if(tier(id)==='C'){
    row.fast=stats(old?.fast)
-   row.odds=scores(old?.odds)
-   row.recentOdds=scores(old?.recentOdds)
+   row.bands=readBands(old?.bands,old?.hands||0)
   }
   return row
  }
@@ -214,12 +251,9 @@ const Learning=(()=>{
   const row=bank[id]??=extend({hands:0,all:zero(),recent:zero()},id)
   if(row.long){
    const c=observation.context
-   // Forecast using precisely the previous completed hands. Even the first
-   // action and eventual showdown in THIS hand cannot affect these scores.
-   if(row.fast){
-    updateOdds(row.odds,row.long,row.fast,c,1)
-    updateOdds(row.recentOdds,row.short,row.fast,c,decay)
-   }
+   // Retain existing pooled/contextual counts. New trend summaries start
+   // empty and are updated only after the entire hand has settled.
+   if(row.bands)track(row.bands,c,row.hands+1)
    const delta=empty()
    if(c){
     for(const r of c.responses)delta[slot(r)+r.action]++
@@ -271,48 +305,74 @@ const Learning=(()=>{
   p=smooth(p,except(sameStreet,sameBoard),6)
   return smooth(p,sameBoard,5)
  }
- function weights(score){
-  const raw=score.map((x,i)=>initial[i]*Math.exp(x))
-  const z=raw.reduce((a,b)=>a+b)
-  return raw.map(x=>x/z)
- }
- // Each hypothesis predicts [fold,call,raise]. H0 habitual. H1 catches more
- // bluffs against an aggressive image. H2 raises against a cautious image.
- // H3 transfers the player's recent shift against other opponents in spots
- // with a comparable price. Without controls, it predicts exactly H0.
- function forecasts(table,fast,image,r){
-  const p=baseline(table,r)
-  const price=peers+9*r.size
-  const typical=smooth(p,sum(table,price,9),5)
-  const recent=smooth(typical,sum(fast,price,9),3)
-  const move=Math.max(0,image)*.65*p[0]
-  const attack=r.canRaise?Math.max(0,-image)*.54*p[0]:0
-  const h=[
-   p,
-   [p[0]-move,p[1]+move,p[2]],
-   [p[0]-attack,p[1],p[2]+attack],
-   p.map((x,j)=>Math.max(.05*x,x+1.4*(recent[j]-typical[j])))
-  ]
-  return h.map(a=>{
-   if(!r.canRaise){a[1]+=a[2];a[2]=0}
-   const z=mass(a)
-   return a.map(x=>x/z)
-  })
- }
- function updateOdds(score,table,fast,context,discount){
-  const image=impression(table,fast)
-  // Log odds relative to H0, bounded so contrary evidence can recover.
-  // Split the evidence budget across correlated decisions in a single hand.
-  const trials=context?.responses.filter(r=>r.own)??[]
-  for(let i=1;i<4;i++)score[i]*=discount
-  for(const r of trials){
-   const h=forecasts(table,fast,image,r)
-   for(let i=1;i<4;i++){
-    score[i]+=Math.log(h[i][r.action]/h[0][r.action])/trials.length
-   }
+ // Search a bounded set of change points. Each split compares disjoint
+ // samples. The log-likelihood gain is a signal, not a calibrated p-value.
+ const plus=(a,b)=>a.map((x,i)=>x+b[i])
+ const frequencies=a=>mass(a)>0?a.map(x=>x/mass(a)):null
+ const logFit=a=>a.reduce((v,x)=>x>0?v+x*Math.log(x/mass(a)):v,0)
+ function contrast(blocks,hands,mode){
+  const rows=blocks.map(b=>mode===2?b.slice(4,7).map(x=>x*decay**(hands-b[7])):b.slice(1,4))
+  const total=rows.reduce(plus,[0,0,0])
+  let recent=[0,0,0],best=null
+  for(let i=0;i<rows.length;i++){
+   recent=plus(recent,rows[i])
+   const older=except(total,recent).map(x=>Math.max(0,x))
+   const n=mass(recent),b=mass(older)
+   if(n<3.5||b<2.4)continue
+   // Penalize a split that carves off a tiny, possibly coincidental streak.
+   const effect=2*(logFit(recent)+logFit(older)-logFit(total))
+   const score=effect*Math.min(1,n/4,b/4)
+   if(!best||score>best.score)best={recent,older,score,priorEnd:blocks[i+1][7]}
   }
-  for(let i=1;i<4;i++)score[i]=round(clamp(score[i],-6,6))
+  const {recent:r,older:h,score}=best||{recent:total,older:[0,0,0],score:0}
+  const n=mass(r),b=mass(h)
+  const change=clamp((score-2.5)/6,0,1)
+  return {r,h,n,b,change,priorEnd:best?.priorEnd,last:blocks[0]?.[7]}
  }
+ // H0 stable, H1 more calls, H2 more raises, H3 common shift at this
+ // price, H4 more folds. A public image is supporting evidence only.
+ function interpret(row,mode,k,image){
+  const own=contrast(row.bands[k],row.hands,mode)
+  const peer=contrast(row.bands[k+3],row.hands,mode)
+  const {n,b,r,h,change}=own
+  const f=priors[[1,2,3][k]],prior=[f,.88-f,.12]
+  const history=smooth(prior,h,2)
+  const direction=except(smooth(history,r,1),history)
+  const increase=direction.map((x,i)=>Math.max(0,x)*
+   (i===1?1+.3*image:i===2?1-.3*image:1))
+  const lift=mass(increase)
+  const support=clamp((n-2.5)/3,0,1)
+  // With no prior period, a consistent preference can justify a small
+  // adjustment. Strong interventions require a break from past play.
+  const strength=support*(.32*clamp(lift*2,0,1)*(1-change)+.94*change)
+  const peerPast=smooth(prior,peer.h,2)
+  const other=except(smooth(peerPast,peer.r,1),peerPast)
+  const shared=mass(direction.map((x,i)=>Math.max(0,Math.min(x,other[i]))))
+  // A stale peer shift from a different period cannot explain a new one.
+  const overlap=own.priorEnd<peer.last&&peer.priorEnd<own.last
+  const broad=overlap?clamp(shared/Math.max(.05,mass(direction.map(x=>Math.max(x,0)))),0,1)
+    *Math.sqrt(change*peer.change):0
+  // Weights describe competing interpretations of the available evidence.
+  // When peer evidence is absent it cannot support a common shift.
+  const moved=lift?strength*(1-broad)/lift:0
+  const weights=[1-strength,increase[1]*moved,increase[2]*moved,strength*broad,increase[0]*moved]
+  if(!lift)weights.splice(0,5,1,0,0,0,0)
+  return {k,n,b,u:peer.n,r:frequencies(r),h:frequencies(h),p:frequencies(peer.r),
+   strength:lift?strength:0,weights,cut:change>=.5&&strength>=.45,counts:r,other}
+ }
+ function forecast(p,signal){
+  const {strength,weights,counts,other}=signal
+  if(!strength)return p.slice()
+  // Shrink toward the street/texture estimate, retaining a bounded amount
+  // of context even in an uninterrupted run of identical responses.
+  const own=smooth(p,counts,2)
+  const common=own.map((x,i)=>Math.max(.01,p[i]+other[i]))
+  const total=mass(common)
+  const targeted=[weights[4],weights[1],weights[2]]
+  return p.map((x,i)=>weights[0]*x+weights[3]*common[i]/total+
+    (strength-weights[3])*.8*own[i]+.2*targeted[i])
+ }
+ const locked=p=>[p[0],p[1]+p[2],0]
  // Each statistic shrinks towards a neutral reference as evidence dwindles.
  // A hundred hands with no 3-bet opportunity say nothing about folding to one.
  function tune(base,row,mode,weight=1,heat=0){
@@ -363,11 +423,14 @@ const Learning=(()=>{
   const k=street?10:6
   const n=list?.[k+1]||0,folds=list?.[k]||0
   const image=mind?impression(table,row.fast):0
-  const w=mind?weights(mode===2?row.recentOdds:row.odds):[]
-  out.evidence={n,folds,image,weights:w}
+  out.evidence={n,folds,image,weights:[]}
   out.maskSizes=0
   out.confidence=street&&n>=1.9?weight*base.adaptability*n/(n+6):0
   out.foldAt=priors.map(p=>(p*9+folds)/(9+n))
+  if(tier(id)==='C'&&street){
+   out.responseAt=out.foldAt.map(f=>[f,(1-f)*.8,(1-f)*.2])
+   out.lockedAt=out.responseAt.map(locked)
+  }
   if(!table)return out
   const strength=base.adaptability*weight
   function shift(key,delta){
@@ -395,44 +458,62 @@ const Learning=(()=>{
   if(n<1.9 || mass(sum(table,0,peers))<1.9)return out
   const board=Observations.texture(v.board,street)
   const before=out.foldAt
-  let mindChange=0
-  out.foldAt=priors.map((_,size)=>{
-   const r={own:true,size,street,board,canRaise:true}
-   if(!mind)return baseline(table,r)[0]
-   const h=forecasts(table,row.fast,image,r)
-   const prediction=w.reduce((a,x,i)=>a+x*h[i][0],0)
-   mindChange+=(prediction-h[0][0])/5
-   return prediction
-  })
+  const memory=priors.map((_,size)=>baseline(table,{own:true,size,street,board}))
+  out.foldAt=memory.map(p=>p[0])
+  if(out.responseAt){
+   out.responseAt=memory
+   out.lockedAt=memory.map(locked)
+  }
   const certainty=n/(n+5)
   const edge=certainty*(out.foldAt[1]-before[1])
   shift('bluff',edge*.16)
   shift(['','cbet','doubleBarrel','tripleBarrel'][street],edge*(id===4?.48:.22))
   if(!mind)return out
-  out.evidence.applied=true
-  out.evidence.peers=mass(sum(table,peers,position-peers))
-  const caught=Math.max(0,image)*w[1]*certainty
-  const targeted=Math.max(0,-image)*w[2]*certainty
-  // Theo follows the posterior closely, Luna changes traps as her public
-  // image changes, Zoe reduces tells from sizing and mixes her lines more.
+
+  // Separate evidence by price. Use the strongest supported band for
+  // personality adjustments and disclose that band in the frozen review.
+  const signals=[0,1,2].map(k=>interpret(row,mode,k,image))
+  const qualified=signals.filter(x=>x.n>=2.7)
+  if(!qualified.length)return out
+  const focus=qualified.reduce((a,b)=>a.strength>b.strength||
+   (a.strength===b.strength&&a.n>=b.n)?a:b)
+  out.evidence={n,folds,image,applied:true,weights:focus.weights,peers:focus.u,focus}
+  out.responseAt=memory.map((p,i)=>forecast(p,signals[band(i)]))
+  out.lockedAt=out.responseAt.map(locked)
+  out.foldAt=out.responseAt.map(p=>p[0])
+  out.adaptAt=out.responseAt.map((p,i)=>except(p,memory[i]))
+  const i=[1,2,3][focus.k]
+  const [fold,call,raise]=out.adaptAt[i]
+  const [,moreCalls,moreRaises,broad,moreFolds]=focus.weights
+  // A table-wide trend affects pricing but is weaker evidence of targeting.
+  const reads=1-.65*broad
+  const caught=reads*Math.max(0,call)+.15*moreCalls
+  const targeted=reads*Math.max(0,raise)+.15*moreRaises
+  const retreat=reads*Math.max(0,fold)+.15*moreFolds
+  const pressure=retreat-caught-targeted
+  const line=['','cbet','doubleBarrel','tripleBarrel'][street]
   if(id===6){
-   shift('bluff',mindChange*.54*certainty)
-   shift('aggression',caught*.17)
-   shift('bluffCatch',targeted*.24)
+   // Theo prices thin leads more conservatively when he expects resistance.
+   shift('bluff',.48*pressure)
+   shift(line,.35*pressure)
+   shift('aggression',.32*caught-.22*targeted)
+   shift('bluffCatch',.34*targeted)
   }else if(id===5){
-   shift('slow',targeted*.38-caught*.4)
-   shift('checkRaise',targeted*.32)
-   shift('aggression',caught*.24)
-   // A tight public image still respected by the player lets Luna steal.
-   shift('bluff',(mindChange*.35+.12*Math.max(0,-image)*w[0])*certainty)
+   // Luna takes immediate value from callers and invites aggressive raises.
+   shift('slow',.42*targeted-.56*caught-.15*retreat)
+   shift('checkRaise',.41*targeted-.14*caught)
+   shift('aggression',.42*caught-.13*targeted)
+   shift('bluff',.32*pressure)
   }else if(id===9){
+   // Zoe mixes more sizes and gives fewer inexpensive bluff opportunities.
    const small=sum(table,0,36),large=sum(table,54,36)
-   const response=(a)=>(a[0]+2)/(mass(a)+4)
-   const divergence=mass(small)&&mass(large)?Math.abs(response(large)-response(small)):0
-   out.maskSizes=clamp(strength*(1.7*divergence+1.8*(caught+targeted)),0,.86)
-   shift('slow',certainty*image*.13)
-   shift('bluff',mindChange*.32*certainty)
-   shift('aggression',-certainty*image*.09)
+   const response=a=>(a[0]+2)/(mass(a)+4)
+   const gap=mass(small)&&mass(large)?Math.abs(response(large)-response(small)):0
+   out.maskSizes=clamp(strength*focus.strength*(.68+gap),0,.80)
+   shift('slow',.28*targeted-.22*caught)
+   shift('bluff',.30*pressure)
+   shift('aggression',.26*caught-.24*targeted)
+   shift(line,.24*pressure)
   }
   return out
  }

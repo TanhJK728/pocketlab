@@ -104,6 +104,26 @@ const Bots = (() => {
     [24,32,28,12,4]
   ];
 
+  const priceIndex = fraction => sizes.reduce((best,x,j)=>
+    Math.abs(x-fraction)<Math.abs(sizes[best]-fraction)?j:best,0);
+
+  // The same public price is used for both the decision and its review. In
+  // heads-up play a legal raise below both stacks always reopens the action.
+  function quote(p,v,to) {
+    const {actor,legal:l,players}=v, hero=players[0];
+    if (!p.responseAt || !v.street || !actor || !l?.canRaise ||
+        !Number.isSafeInteger(to) || to<l.minTo || to>l.maxTo ||
+        hero.folded || hero.out || !hero.stack ||
+        players.some(s=>s.seat!==actor && s.seat!==0 && !s.folded && !s.out)) return null;
+    const cap=Math.min(l.maxTo,hero.bet+hero.stack);
+    const fraction=(Math.min(to,cap)-l.current)/Math.max(1,v.pot+l.call);
+    // Match Observations.measure at exact half-way prices as well.
+    const index=fraction<=5/12?0:fraction<=.625?1:fraction<=.875?2:fraction<=1.175?3:4;
+    const canRaise=to<cap;
+    const probs=(canRaise?p.responseAt:p.lockedAt)?.[index];
+    return probs ? {index,canRaise,probs:probs.slice()} : null;
+  }
+
   function wetBoard(board) {
     const ranks=new Set(board.map(c=>c%13));
     if (ranks.has(12)) ranks.add(-1);
@@ -229,14 +249,27 @@ const Bots = (() => {
       for (const item of menu) {
         const fraction=(Math.min(cap,item.to)-l.current)/afterCall;
         // Match by realizable price, including min-raise and all-in clipping.
-        const i=sizes.reduce((best,x,j)=>Math.abs(x-fraction)<Math.abs(sizes[best]-fraction)?j:best,0);
-        const f=neutralFolds[i]+confidence*(clip(p.foldAt?.[i]??neutralFolds[i])-neutralFolds[i]);
+        const response=confidence ? quote(p,v,item.to) : null;
+        const i=response?.index??priceIndex(fraction);
+        const predicted=response?.probs[0]??p.foldAt?.[i]??neutralFolds[i];
+        const f=neutralFolds[i]+confidence*(clip(predicted)-neutralFolds[i]);
         const fold=active.length<n ? 0 : Math.pow(clip(f*(facing ? .72 : 1)),n);
         // One-step model: all fold, or a representative opponent continues.
         // Extra pressure from a stronger continuing range scales with price.
         // For a zero-equity bluff the formula reduces to F - (1-F)*fraction.
         const called=clip(adjusted-(.06+.135*fraction)*4*adjusted*(1-adjusted)*(1-tie));
-        const ev=fold+(1-fold)*(called*(1+2*fraction)-fraction);
+        const callValue=called*(1+2*fraction)-fraction;
+        let ev=fold+(1-fold)*callValue;
+        // Only price the change in raise probability beyond ordinary memory.
+        // A minimum re-raise costs one more increment, capped at effective
+        // stacks. Against a stronger range we can also release the hand.
+        const shift=response?.canRaise ? p.adaptAt?.[i]?.[2] : 0;
+        if (shift) {
+          const exposure=fraction+Math.min(fraction,(cap-item.to)/afterCall);
+          const vsRaise=clip(called-.12*4*called*(1-called)*(1-tie));
+          const raiseValue=Math.max(-fraction,vsRaise*(1+2*exposure)-exposure);
+          ev+=confidence*clip(shift*(raiseValue-callValue),-.10,.10);
+        }
         const gain=ev-Math.max(adjusted,odds);
         const leverage=3.3*(p.risk-.5)+.55*wet-.27*(n-1);
         const style=baseWeights[street][i]*Math.exp(leverage*(fraction-.55));
@@ -295,5 +328,5 @@ const Bots = (() => {
     const estimate=Cards.equity(v.players[v.actor].hole,v.board,n,300,rng);
     return {...choose(analyze(p,v,estimate),rng),equity:estimate.equity};
   }
-  return Object.freeze({profiles,decide,analyze,choose,params});
+  return Object.freeze({profiles,decide,analyze,choose,quote,params});
 })();

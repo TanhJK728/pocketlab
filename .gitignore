@@ -18,4 +18,5 @@
 !/tests/bots.cjs
 !/tests/learning.cjs
 !/tests/mind.cjs
+!/tests/adaptation.cjs
 !/docs/.nojekyll
