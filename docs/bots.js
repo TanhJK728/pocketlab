@@ -243,7 +243,9 @@ const Bots = (() => {
       // No generalization from human folds to an absent player or a side pot.
       const confidence=n===1 && others[0].seat===0 && others[0].stack>0 && p.foldAt ?
         clip(p.confidence||0) : 0;
-      const mask=confidence ? clip(p.maskSizes||0) : 0;
+      const hero=active.find(x=>x.seat===0);
+      const read=hero && hero.bet+hero.stack>l.current ? clip(p.playerRead||0) : 0;
+      const mask=confidence||read ? clip(p.maskSizes||0) : 0;
       const menu=options(sizes.map(s=>l.current+afterCall*s));
       let total=0, plain=0, edge=0;
       for (const item of menu) {
@@ -253,7 +255,14 @@ const Bots = (() => {
         const i=response?.index??priceIndex(fraction);
         const predicted=response?.probs[0]??p.foldAt?.[i]??neutralFolds[i];
         const f=neutralFolds[i]+confidence*(clip(predicted)-neutralFolds[i]);
-        const fold=active.length<n ? 0 : Math.pow(clip(f*(facing ? .72 : 1)),n);
+        const price=facing ? .72 : 1;
+        let fold=active.length<n ? 0 : Math.pow(clip(f*price),n);
+        // Replace only the human's factor in an unopened multiway pot.
+        // Another seat can still raise or call. Never assume the human
+        // is facing this price when already all-in or action was reopened.
+        const comparable=n>1 && read && !facing && active.length===n && hero.bet+hero.stack>item.to;
+        if (comparable)
+          fold=Math.pow(f,n-1)*clip(f+read*(predicted-f));
         // One-step model: all fold, or a representative opponent continues.
         // Extra pressure from a stronger continuing range scales with price.
         // For a zero-equity bluff the formula reduces to F - (1-F)*fraction.
@@ -275,7 +284,10 @@ const Bots = (() => {
         const style=baseWeights[street][i]*Math.exp(leverage*(fraction-.55));
         const overbet=fraction>1 && (!pressureBet || street!==3 || n>1) ? .08 : 1;
         const slope=pressureBet ? .3 : -.9;
-        const score=clip(slope*(fraction-.55)+(1.25+confidence*2)*gain,-2.5,1.3);
+        const delta=p.adaptAt?.[i];
+        const pricing=delta && (comparable||response?.canRaise) && fraction<=1.01
+          ? read*(fraction-.55)*clip(value ? 3.5*delta[1]-1.4*delta[2] : -2.2*delta[0],-.75,.75) : 0;
+        const score=clip(slope*(fraction-.55)+(1.25+confidence*2)*gain+pricing,-2.5,1.3);
         item.weight=style*overbet*Math.exp(score);
         item.plain=style*(fraction>1 ? .4 : 1);
         edge+=gain*item.weight;

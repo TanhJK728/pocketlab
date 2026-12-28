@@ -21,6 +21,7 @@ const Mind=(()=>{
     const counts=x=>Math.round(x*10)/10
     const pct=x=>x?shares(x):null
     const g={k,n:counts(n),b:counts(b),u:counts(u),r:pct(r),h:pct(h),p:pct(p),
+      sources:[signal.direct,signal.peer],pool:+signal.pooled,
       c:Math.round(strength*100),z:+cut}
     const l=view.legal
     if(l.canRaise){
@@ -36,6 +37,28 @@ const Mind=(()=>{
       }
     }
     return g
+  }
+  // Hold the hand, equity, mood and personality fixed. Only withhold the
+  // player's responses to other bettors. Store the largest observed change.
+  function peerEffect(direct,full){
+    function chances(list){
+      const groups=[0,0,0],sizes=new Map()
+      for(const a of list){
+        const j=a.type==='fold'?0:a.type==='raise'?2:1
+        groups[j]+=a.prob
+        if(j===2)sizes.set(a.to,(sizes.get(a.to)||0)+a.prob)
+      }
+      return {groups:shares(groups),sizes}
+    }
+    const a=chances(direct),b=chances(full)
+    let best=null,largest=0
+    function consider(i,x,y){
+      if(Math.abs(x-y)>largest){best=[i,x,y];largest=Math.abs(x-y)}
+    }
+    a.groups.forEach((x,i)=>consider(-i,x,b.groups[i]))
+    for(const to of new Set([...a.sizes.keys(),...b.sizes.keys()]))
+      consider(to,Math.round(1000*(a.sizes.get(to)||0)),Math.round(1000*(b.sizes.get(to)||0)))
+    return best
   }
   function play(id,view,row,mode,heat,rng=Math.random){
     const hero=view.players[0], n=view.players.filter(p=>!p.folded && p.seat!==view.actor).length
@@ -64,6 +87,10 @@ const Mind=(()=>{
         trace.w=shares(e.weights)
         trace.d=e.peers>0?1:0
         trace.g=snapshot(view,policies,e.focus)
+        if(e.peers){
+          const direct=Learning.policy(id,Bots.profiles[id],row,mode,weight,heat,view,3)
+          trace.g.effect=peerEffect(Bots.analyze(direct,view,estimate),lists.at(-1))
+        }
       }
       if(stages.length===2 && view.street && last.confidence>0 && n===1 && hero.stack && view.legal.canRaise)
         trace.f=policies.slice(1).map(p=>Math.round(p.foldAt[1]*1000))
@@ -86,7 +113,7 @@ const Mind=(()=>{
       const m=a.note?.m
       if(!m || (seat && seat!==a.seat))return
       const shift=change(m,1)+(m.s.length>2?change(m,2)*2:0)
-      const explained=m.g&&change(m,2)>0?150+(m.g.z?50:0):0
+      const explained=m.g&&change(m,2)>0?150+(m.g.z?50:0)+(m.g.effect?55:0):0
       const rank=explained+(shift>0?100+shift:0)+(m.o?12:0)+(m.s.length>2?5:0)+a.street
       if(!best || rank>=best.rank)best={index,pos,a,rank}
     }))

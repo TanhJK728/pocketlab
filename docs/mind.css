@@ -42,6 +42,9 @@ button.mind-inline{font-weight:650;margin-left:4px;gap:1px;min-height:26px}
 .mind-current th,.mind-current td{background:var(--mint);color:var(--teal);font-weight:650}
 .mind-current small{color:var(--sub)}
 .mind-data .mind-sizes summary{padding:3px 0}
+.mind-source>b,.mind-source p b{color:var(--teal)}
+.mind-counts{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}
+.mind-counts span{flex:1 1 auto;padding:7px 10px;border-radius:9px;background:var(--mint);color:var(--teal);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:no-preference){
  .mind-bar>i>i{animation:read-line .32s ease-out}
  @keyframes read-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}

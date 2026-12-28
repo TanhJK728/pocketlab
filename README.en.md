@@ -26,13 +26,15 @@ Each opponent keeps 15 personality traits. The learning model uses public action
 
 After the flop, Tier C estimates how often you will fold, call or raise. If you fold less often, Theo distinguishes calls from raises, Luna adjusts when she slow-plays strong hands, and Zoe varies her bet sizes. Frequent folds can encourage more bluffs. Each opponent's personality and adaptability limit these changes.
 
-At comparable prices, each agent compares your recent responses with your earlier ones and looks for a similar change against other opponents over the same period. Heads-up tables lack this second comparison. Brief fluctuations have a small effect. Sustained changes can lead to larger adjustments. When a raise is impossible, its predicted probability is zero. Forced fold-or-call decisions are excluded from the trend comparison.
+Tier C can start learning from at least two eligible hands, including public responses to other bettors. Each agent estimates whether you will continue, then how often you will raise if you continue. When raising is unavailable, its probability is zero and that response is excluded from trend evidence.
+
+The agent looks for a break between earlier habits and recent behavior. It compares similar prices and draws on a broader sample when evidence is sparse. Responses to other players help set prices. A read that you are specifically countering one agent requires direct evidence. Heads-up play supplies no new peer observations.
 
 ### Inside Their Mind
 
-End a session, then select **Decision Review** (读心复盘) in the summary, an opponent profile, or an individual hand. Try a heads-up table with Theo to see all three views. Compare **Original** (原始性格) and **Memory** (交手记忆) for every opponent. Tier C adds **Mind Game** (心理博弈). The last view available for that opponent is the one used in play.
+End a session, then select **Decision Review** (读心复盘) in the summary, an opponent profile, or an individual hand. Try a six-player table with Theo, Luna and Zoe to see all three views. Compare **Original** (原始性格) and **Memory** (交手记忆) for every opponent. Tier C adds **Mind Game** (心理博弈). The last view available for that opponent is the one used in play.
 
-The comparisons share the same game state, equity estimate and temporary mood. Switch views to compare the opponent's action and sizing probabilities. With enough observations, Tier C shows how your recent play compares with earlier responses and your play against others. Where a heads-up bet or raise is legal, the review shows a reference price and how likely the agent thought you were to fold, call or raise. Evidence strength is a heuristic score. It does not measure predictive accuracy. Clearing memory leaves these decision-time snapshots intact. Earlier reviews retain their original four explanations.
+The comparisons share the same game state, equity estimate and temporary mood. Switch views to compare the opponent's action and sizing probabilities. With enough observations, Tier C shows how your recent play compares with earlier responses and your play against others. Where a heads-up bet or raise is legal, the review shows a reference price and how likely the agent thought you were to fold, call or raise. Evidence strength is a heuristic score. It does not measure predictive accuracy. Clearing memory leaves these decision-time snapshots intact. Table observations (同桌观察) shows how many hands came from each source and what would change if the agent ignored responses to other bettors. Older reviews retain the explanations captured at the time.
 
 Choose a memory mode under **New Game** (新牌局).
 
@@ -44,7 +46,7 @@ Choose a memory mode under **New Game** (新牌局).
 
 ## Local storage
 
-Refreshing or closing the page ends an active session. Opponent memory stores summary statistics and updates only after each hand. Tier C tracks three price bands, separating responses to the agent from those to other opponents. Each series holds at most eight blocks of four hands. Previous summary counts carry over and new trend records start empty. Saved session reviews include all hole cards and actions. Players who use the same browser profile share these records.
+Refreshing or closing the page ends an active session. Opponent memory stores summary statistics and updates only after each hand. Tier C tracks three price bands, separating responses to the agent from those to other opponents. Two additional pooled summaries count a hand once across all prices, giving priority to direct interaction. Each series holds at most eight blocks of four hands. Previous summary counts carry over and the new pools start empty. Saved session reviews include all hole cards and actions. Players who use the same browser profile share these records.
 
 Open **Review History** (复盘记录) to check estimated storage use, turn off saving new reviews, or clear reviews and opponent memory independently. PocketLab limits saved reviews to about 1 MB. If a new review would exceed that limit, existing reviews stay intact and the latest session is available temporarily on the current page. Clearing opponent memory gives you a fresh start. Opponents never rebuild their memory from saved reviews.
 
@@ -73,7 +75,7 @@ GitHub Pages publishes the `docs/` directory from the `main` branch. No dependen
 | `docs/mind.js`, `docs/mind.css` | Decision snapshots and review styles |
 | `docs/pocketlab.js` | Session management, interface, local storage and reviews |
 
-The deterministic checks use fixed examples. Run `node tests/bots.cjs`, `node tests/learning.cjs`, `node tests/mind.cjs` and `node tests/adaptation.cjs`.
+The deterministic checks use fixed examples. Run `node tests/bots.cjs`, `node tests/learning.cjs`, `node tests/mind.cjs`, `node tests/adaptation.cjs` and `node tests/observation.cjs`.
 
 Preview changes locally and inspect `git diff`. Stage only files you intend to publish. After pushing to `main`, check the repository’s **Actions** tab for deployment progress.
 

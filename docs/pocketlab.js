@@ -309,7 +309,7 @@ function relativeTime(t){return new Date(t).toLocaleString('zh-CN',{month:'2-dig
 function create(cfg,first=false){
  clearTimeout(clock)
  const ids=first?[0,4,6,3,8]:shuffled(cfg.selected.length?cfg.selected:players).slice(0,cfg.count-1)
- session={...cfg,memory:cfg.memory??prefs.memory,ids:[10,...ids],hands:[],started:Date.now(),ended:0,mindVersion:2}
+ session={...cfg,memory:cfg.memory??prefs.memory,ids:[10,...ids],hands:[],started:Date.now(),ended:0,mindVersion:3}
  resetLocalLearning()
  finishing=false
  newHand()
@@ -899,7 +899,7 @@ function responseReview(m,name,level,fmtP,bar){
  const grid=(heading,rows)=>`<table class="mind-grid">
    <thead><tr><th scope="col">${heading}</th>${moves.map(key=>`<th scope="col">${key}</th>`).join('')}</tr></thead>
    <tbody>${rows.map(([label,values,count,accent])=>`<tr${accent?' class="mind-current"':''}>
-   <th scope="row">${label}${count==null?'':`<small>有效 ${+count} 次</small>`}</th>
+   <th scope="row">${label}${count==null?'':`<small>${g.sources?+count+' 手':'有效 '+(+count)+' 次'}</small>`}</th>
    ${values.map(v=>`<td>${fmtP(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
  let forecast=''
  if(g.x){
@@ -909,7 +909,24 @@ function responseReview(m,name,level,fmtP,bar){
    ${grid('预测模型',rows)}${g.j?'':'<p>这个金额下，你只能弃牌或跟注。</p>'}</section>`
  }
  if(level!==2)return forecast
- const band=['半池及以下档','四分之三池档','满池及以上档'][g.k]
+ const band=g.pool?'各档合并':['半池及以下档','四分之三池档','满池及以上档'][g.k]
+ let source=''
+ if(g.sources){
+  const [direct,peers]=g.sources
+  const title=peers?'同桌观察':'直接交锋'
+  let detail=direct?'':'这些记录中还没有直接交锋，先参考你对其他人的反应。'
+  if(peers&&direct)detail='先参考你的整体习惯，再结合你对它的反应。'
+  if(!peers)detail='目前只参考你对它的反应。'
+  let effect=''
+  if(g.effect){
+   const [i,base,actual]=g.effect
+   const move=i>0?(m.r?'加注到 ':'下注 ')+fmt(+i):['弃牌',m.c?'跟注':'过牌',m.r?'加注':'下注'][-i]
+   effect=`<p>只去掉同桌观察，${name} 的${move}概率为 <b>${fmtP(base)}</b>。加入后为 <b>${fmtP(actual)}</b>。</p>`
+  }else if(peers)effect='<p>单独去掉同桌观察，显示的行动概率没有明显变化。</p>'
+  source=`<section class="mind-data mind-source"><b>${title}</b>
+   <div class="mind-counts"><span>你对 ${name}　<b>${+direct} 手</b></span><span>你对其他人　<b>${+peers} 手</b></span></div>
+   <p>${detail}</p>${effect}<p class="mind-caption">各档合并，每手只计一次。同一手发生两类回应时，优先计入直接交锋。</p></section>`
+ }
  const rows=[['对它 · 此前',g.h,g.b],['对它 · 近期',g.r,g.n,true],['对同桌 · 近期',g.p,g.u]]
    .filter(([,values])=>values)
  let comparison=''
@@ -917,8 +934,8 @@ function responseReview(m,name,level,fmtP,bar){
   const diff=g.r.map((x,i)=>x-g.h[i])
   const i=diff.reduce((best,x,i)=>Math.abs(x)>Math.abs(diff[best])?i:best,0)
   if(diff[i])comparison=`面对 ${name} 时，你的${moves[i]}占比从 ${fmtP(g.h[i])} ${diff[i]>0?'升至':'降至'} ${fmtP(g.r[i])}。`
- }else if(g.r)comparison='同档的早期记录还不足以和近期比较。'
- else comparison='近期还没有你对它的同档回应。'
+ }else if(g.r)comparison='此前的记录还不足以和近期比较。'
+ else comparison=g.sources?'':'近期还没有你对它的同档回应。'
  const image=m.o[2]
  const pressure=Math.abs(image)<5?'接近平时':image>0?'比平时更主动':'比平时更谨慎'
  const views=['你沿用惯常打法','你更多地跟注','你更多地反加','你对同桌也改变了打法','你更多地弃牌']
@@ -929,11 +946,12 @@ function responseReview(m,name,level,fmtP,bar){
    <summary>五种解释的相对权重</summary>
    <p>${name} 估计自己在你眼里${pressure}。它会综合考虑这些解释。</p>
    ${views.map((label,i)=>bar(label,m.w[i])).join('')}</details>`:''
- return `${forecast}<section class="mind-data">
+ const caption=g.sources?'只看当时有权反加的回应。表中显示窗口内的原始占比，预测会结合样本量、下注大小和记忆模式。':'只统计可反加的同档回应，每手至多计一次。强度反映样本量和变化幅度。'
+ return `${source}${forecast}<section class="mind-data">
    <div class="mind-signal"><b>${g.z?'观察到明显转变':'尚未确认打法转变'}</b><span>证据强度 ${+g.c} / 100</span></div>
    ${comparison||read?`<p>${comparison}${read}</p>`:''}
    ${rows.length?grid(band,rows):''}
-   <p class="mind-caption">只统计可反加的同档回应，每手至多计一次。强度反映样本量和变化幅度。${g.p?'':'暂缺同桌对照，难以判断你是否只针对它。'}</p>
+   <p class="mind-caption">${caption}${g.p?'':'暂缺同桌对照，难以判断你是否只针对它。'}</p>
    ${hypotheses}</section>`
 }
 function switchMind(level){
